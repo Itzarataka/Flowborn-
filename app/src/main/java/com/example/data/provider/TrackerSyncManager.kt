@@ -170,6 +170,7 @@ class TrackerSyncManager(
 
             pulledLists.forEach { (provider, result) ->
                 result.onSuccess { entries ->
+                    settingsManager.markProviderSynced(provider)
                     entries.forEach { entry ->
                         val converted = entry.toLibraryEntity()
                         if (libraryRepository.mergeTrackerEntry(converted)) {
@@ -202,7 +203,10 @@ class TrackerSyncManager(
                                     chaptersRead = local.chaptersRead,
                                 )
                             }.getOrDefault(false)
-                            if (ok) pushedCount++
+                            if (ok) {
+                                pushedCount++
+                                settingsManager.markProviderSynced(targetProvider)
+                            }
                         }
                     }
                 }
@@ -239,7 +243,10 @@ class TrackerSyncManager(
                 val ok = runCatching {
                     pushEntryToProvider(provider, entity, chaptersRead)
                 }.getOrDefault(false)
-                if (ok) pushed++
+                if (ok) {
+                    pushed++
+                    settingsManager.markProviderSynced(provider)
+                }
             }
             if (pushed > 0) {
                 val now = System.currentTimeMillis()
@@ -332,8 +339,8 @@ class TrackerSyncManager(
         settingsManager.getProviderUserId(ApiProvider.ANILIST)?.toIntOrNull()?.let { return it }
         val profile = settingsManager.fetchAniListViewerProfile(token)
             ?: error("Could not verify AniList viewer ID")
-        settingsManager.saveProviderUserId(ApiProvider.ANILIST, profile.first)
-        return profile.first.toInt()
+        settingsManager.saveProviderUserId(ApiProvider.ANILIST, profile.userId)
+        return profile.userId.toInt()
     }
 
     private suspend fun pullAniListLibrary(): List<RemoteTrackedEntry> {
@@ -558,8 +565,8 @@ class TrackerSyncManager(
         settingsManager.getProviderUserId(ApiProvider.KITSU)?.let { return it }
         val profile = settingsManager.fetchKitsuViewerProfile(token)
             ?: error("Could not verify Kitsu user ID")
-        settingsManager.saveProviderUserId(ApiProvider.KITSU, profile.first)
-        return profile.first
+        settingsManager.saveProviderUserId(ApiProvider.KITSU, profile.userId)
+        return profile.userId
     }
 
     private suspend fun pullKitsuLibrary(): List<RemoteTrackedEntry> {

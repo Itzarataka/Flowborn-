@@ -13,6 +13,11 @@ val Mist = Color(0xFFF4F6FA)
 val MistMuted = Color(0xFF97A4B8)
 val MistDim = Color(0xFF606E82)
 
+val Lavender = Color(0xFFC4A7FF)
+val LavenderDeep = Color(0xFF8B5CF6)
+val LavenderOnLight = Color(0xFF6D28D9)
+val LavenderGlow = Color(0x2AC4A7FF)
+
 val Mint = Color(0xFF5EEAD4)
 val MintDark = Color(0xFF14B8A6)
 val MintGlow = Color(0x245EEAD4)
@@ -39,6 +44,7 @@ val CloudTextMuted = Color(0xFF536274)
 val MintOnLight = Color(0xFF0D9488)
 
 enum class AccentPreset(val key: String, val label: String, val darkAccent: Color, val lightAccent: Color) {
+    LAVENDER("lavender", "Lavender", Lavender, LavenderOnLight),
     MINT("mint", "Mint", Mint, MintOnLight),
     SKY("sky", "Sky", Sky, Color(0xFF1D4ED8)),
     AMBER("amber", "Amber", Amber, Color(0xFFB45309)),

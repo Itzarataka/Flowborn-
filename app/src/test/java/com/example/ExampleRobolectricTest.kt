@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.FlowbornDatabase
 import com.example.data.local.LibraryRepository
@@ -15,6 +16,9 @@ import com.example.domain.model.MediaKind
 import com.example.domain.model.ReadingStatus
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,6 +33,35 @@ class ExampleRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
         assertEquals("Flowborn", appName)
+    }
+
+
+    @Test
+    fun `mal oauth uses documented plain pkce and secure state`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = ProviderSettingsManager(context, SettingsPreferences(context), OkHttpClient())
+        val url = manager.buildMalPkceAuthUrl("public-client-id")
+        assertNotNull(url)
+        val parsed = Uri.parse(url)
+        assertEquals("public-client-id", parsed.getQueryParameter("client_id"))
+        assertEquals("plain", parsed.getQueryParameter("code_challenge_method"))
+        assertEquals("code", parsed.getQueryParameter("response_type"))
+        assertEquals(ProviderSettingsManager.OAUTH_REDIRECT_URI, parsed.getQueryParameter("redirect_uri"))
+        assertFalse(parsed.toString().contains("S256"))
+        assertEquals(64, parsed.getQueryParameter("code_challenge")?.length)
+        assertTrue((parsed.getQueryParameter("state")?.length ?: 0) >= 43)
+    }
+
+    @Test
+    fun `anilist oauth carries state and uses implicit token response`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = ProviderSettingsManager(context, SettingsPreferences(context), OkHttpClient())
+        val url = manager.buildAniListOAuthUrl("anilist-client")
+        assertNotNull(url)
+        val parsed = Uri.parse(url)
+        assertEquals("anilist-client", parsed.getQueryParameter("client_id"))
+        assertEquals("token", parsed.getQueryParameter("response_type"))
+        assertTrue((parsed.getQueryParameter("state")?.length ?: 0) >= 43)
     }
 
     @Test

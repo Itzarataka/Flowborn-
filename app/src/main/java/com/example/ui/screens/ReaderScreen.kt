@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FlowbornIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,15 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DataSaverOn
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -185,7 +177,7 @@ fun ReaderScreen(
                                     border = BorderStroke(1.dp, colors.inkBorder),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Refresh,
+                                        imageVector = FlowbornIcons.Refresh,
                                         contentDescription = null,
                                         tint = colors.mist,
                                         modifier = Modifier.size(16.dp),
@@ -203,7 +195,7 @@ fun ReaderScreen(
                                     modifier = Modifier.testTag("reader_error_switch_source"),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.SwapHoriz,
+                                        imageVector = FlowbornIcons.SwapHoriz,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -403,7 +395,7 @@ fun ReaderScreen(
                 ) {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("reader_back_button")) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = FlowbornIcons.ArrowBack,
                             contentDescription = stringResource(R.string.back),
                             tint = colors.mist,
                         )
@@ -438,7 +430,7 @@ fun ReaderScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.SwapHoriz,
+                                imageVector = FlowbornIcons.SwapHoriz,
                                 contentDescription = "Switch Source",
                                 tint = colors.accent,
                                 modifier = Modifier.size(14.dp),
@@ -454,7 +446,7 @@ fun ReaderScreen(
                     if (!state.isNovel && state.contentType != ReaderContentType.NOVEL_TEXT) {
                         IconButton(onClick = viewModel::toggleDataSaver) {
                             Icon(
-                                imageVector = Icons.Rounded.DataSaverOn,
+                                imageVector = FlowbornIcons.Download,
                                 contentDescription = "Toggle Data Saver",
                                 tint = if (state.dataSaver) colors.accent else colors.mistMuted,
                             )
@@ -462,7 +454,7 @@ fun ReaderScreen(
                     }
                     IconButton(onClick = { showChapterSheet = true }) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.List,
+                            imageVector = FlowbornIcons.List,
                             contentDescription = "Chapters",
                             tint = colors.mist,
                         )
@@ -497,7 +489,7 @@ fun ReaderScreen(
                     ) {
                         IconButton(onClick = viewModel::openPreviousChapter) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                imageVector = FlowbornIcons.ArrowBack,
                                 contentDescription = "Previous chapter",
                                 tint = colors.mist,
                             )
@@ -518,7 +510,7 @@ fun ReaderScreen(
                         )
                         IconButton(onClick = viewModel::openNextChapter) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                imageVector = FlowbornIcons.ArrowForward,
                                 contentDescription = "Next chapter",
                                 tint = colors.mist,
                             )
@@ -717,7 +709,7 @@ fun ReaderScreen(
                             }
                             if (isSelected) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
+                                    imageVector = FlowbornIcons.CheckBadge,
                                     contentDescription = "Active",
                                     tint = colors.accent,
                                 )
@@ -776,7 +768,7 @@ fun ReaderScreen(
                                     }
                                 }
                                 Icon(
-                                    imageVector = if (isActive) Icons.Rounded.CheckCircle else Icons.Rounded.AutoStories,
+                                    imageVector = if (isActive) FlowbornIcons.CheckBadge else FlowbornIcons.BookOpen,
                                     contentDescription = "Switch to ${src.name}",
                                     tint = colors.accent,
                                     modifier = Modifier.size(18.dp),

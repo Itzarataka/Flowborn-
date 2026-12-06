@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -48,13 +49,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -114,14 +108,16 @@ fun rememberReducedMotionEnabled(): Boolean {
         val scale = runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }.getOrDefault(1f)
-        !ValueAnimator.areAnimatorsEnabled() || scale == 0f
+        val animatorsOff = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !ValueAnimator.areAnimatorsEnabled()
+        animatorsOff || scale == 0f
     }
 }
 
 fun ApiProvider.brandAccent(): Color = when (this) {
-    ApiProvider.ANILIST -> Color(0xFF02A9FF)
-    ApiProvider.MAL -> Color(0xFF4C7EFF)
-    ApiProvider.KITSU -> Color(0xFFF75239)
+    ApiProvider.ANILIST -> Color(0xFF19B5FF)
+    ApiProvider.MAL -> Color(0xFF5B7CFF)
+    ApiProvider.KITSU -> Color(0xFFFF5C47)
 }
 
 fun ProviderConnectionStatus.statusColor(): Color = when (this) {
@@ -336,7 +332,7 @@ private fun ProviderPanelBody(
             }
             IconButton(onClick = onRefreshHealth) {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
+                    imageVector = FlowbornIcons.Refresh,
                     contentDescription = "Test provider health",
                     tint = colors.accent,
                 )
@@ -463,7 +459,7 @@ private fun ProviderSelectionCard(
 
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = FlowbornIcons.Check,
                     contentDescription = "Active provider",
                     tint = brandColor,
                     modifier = Modifier.size(20.dp),
@@ -514,6 +510,7 @@ private fun ProviderStatusBadge(
 fun ConnectTrackerDialog(
     provider: ApiProvider,
     initialClientId: String,
+    isOAuthConfigured: Boolean,
     builtInOAuthUrl: (String?) -> String?,
     isBusy: Boolean,
     onSaveClientId: (String) -> Unit,
@@ -523,9 +520,11 @@ fun ConnectTrackerDialog(
     val colors = LocalFlowbornColors.current
     val context = LocalContext.current
     val accent = provider.brandAccent()
+    val requiresClientId = !isOAuthConfigured
 
     var kitsuUser by remember { mutableStateOf("") }
     var kitsuPass by remember { mutableStateOf("") }
+    var oauthClientId by remember(provider, initialClientId) { mutableStateOf(initialClientId) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -567,7 +566,7 @@ fun ConnectTrackerDialog(
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.mistMuted)
+                        Icon(FlowbornIcons.Close, contentDescription = "Close", tint = colors.mistMuted)
                     }
                 }
 
@@ -616,46 +615,65 @@ fun ConnectTrackerDialog(
                         Text("Sign in to Kitsu", fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    val authUrl = builtInOAuthUrl(null)
+                    val authUrl = remember(provider, oauthClientId, isOAuthConfigured) {
+                        builtInOAuthUrl(oauthClientId.ifBlank { null })
+                    }
                     Text(
                         text = "Sign in securely with ${provider.displayName} to sync your reading list and chapter progress.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.mistMuted,
                     )
-                    if (!authUrl.isNullOrBlank()) {
-                        Button(
-                            onClick = {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))) }
+                    if (requiresClientId) {
+                        OutlinedTextField(
+                            value = oauthClientId,
+                            onValueChange = { oauthClientId = it },
+                            label = { Text("${provider.displayName} OAuth Client ID") },
+                            supportingText = {
+                                Text("Public app ID, not a secret. Redirect URI: flowborn://oauth/callback")
                             },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("tracker_open_oauth_button"),
-                        ) {
-                            Icon(Icons.Rounded.Link, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Continue with ${provider.displayName}", fontWeight = FontWeight.Bold)
-                        }
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = accent,
+                                focusedLabelColor = accent,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("tracker_client_id_input"),
+                        )
                         Text(
-                            text = "You'll return to Flowborn automatically after authorizing.",
+                            text = "Create an app in the ${provider.displayName} developer console, then add this client ID. It stays on this device.",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.mistMuted,
                         )
-                    } else {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.inkCard,
-                            border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.08f)),
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Sign-in unavailable", style = MaterialTheme.typography.titleSmall, color = colors.mist)
-                                Text(
-                                    text = "${provider.displayName} sign-in is not configured for this build.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.mistMuted,
-                                )
-                            }
-                        }
                     }
+                    Button(
+                        onClick = {
+                            val trimmed = oauthClientId.trim()
+                            if (trimmed.isNotBlank()) onSaveClientId(trimmed)
+                            runCatching {
+                                require(!authUrl.isNullOrBlank()) { "Enter a client ID to continue" }
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
+                            }
+                        },
+                        enabled = !isBusy && !authUrl.isNullOrBlank(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("tracker_open_oauth_button"),
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                        } else {
+                            Icon(FlowbornIcons.Link, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text("Continue with ${provider.displayName}", fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        text = "You'll return to Flowborn automatically after authorizing.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.mistMuted,
+                    )
                 }
             }
         }
@@ -817,7 +835,7 @@ fun ProviderToastBanner(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = if (toast.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                    imageVector = if (toast.isError) FlowbornIcons.Alert else FlowbornIcons.CheckBadge,
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(18.dp),
@@ -835,7 +853,7 @@ fun ProviderToastBanner(
                     modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = FlowbornIcons.Close,
                         contentDescription = "Dismiss notification",
                         tint = colors.mistMuted,
                         modifier = Modifier.size(16.dp),

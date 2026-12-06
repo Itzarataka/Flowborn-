@@ -29,11 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -283,7 +278,7 @@ fun SectionHeader(
                 modifier = Modifier.size(48.dp),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    imageVector = FlowbornIcons.ArrowForward,
                     contentDescription = actionLabel ?: "See all $title",
                     tint = colors.mistMuted,
                     modifier = Modifier.size(20.dp),
@@ -369,7 +364,7 @@ fun MangaPosterCard(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Star,
+                                imageVector = FlowbornIcons.Star,
                                 contentDescription = null,
                                 tint = Amber,
                                 modifier = Modifier.size(10.dp),
@@ -668,7 +663,7 @@ fun EmptyOrRetryCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.AutoStories,
+                imageVector = FlowbornIcons.BookOpen,
                 contentDescription = null,
                 tint = colors.accent,
                 modifier = Modifier.size(34.dp),
@@ -696,7 +691,7 @@ fun EmptyOrRetryCard(
                     ),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = FlowbornIcons.Refresh,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )

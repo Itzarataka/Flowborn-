@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FlowbornIcons
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -33,22 +34,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -149,7 +134,7 @@ fun DetailsScreen(
                 ) {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = FlowbornIcons.ArrowBack,
                             contentDescription = stringResource(R.string.back),
                             tint = colors.mist,
                         )
@@ -180,7 +165,7 @@ fun DetailsScreen(
                         modifier = Modifier.padding(8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = FlowbornIcons.ArrowBack,
                             contentDescription = stringResource(R.string.back),
                             tint = colors.mist,
                         )
@@ -252,9 +237,9 @@ fun DetailsScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isNovel) {
-                                            Icons.AutoMirrored.Rounded.MenuBook
+                                            FlowbornIcons.BookOpen
                                         } else {
-                                            Icons.Rounded.AutoStories
+                                            FlowbornIcons.BookOpen
                                         },
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
@@ -345,7 +330,7 @@ fun DetailsScreen(
                                                     )
                                                 } else {
                                                     Icon(
-                                                        imageVector = Icons.Rounded.Sync,
+                                                        imageVector = FlowbornIcons.Sync,
                                                         contentDescription = null,
                                                         tint = providerAccent,
                                                         modifier = Modifier.size(15.dp),
@@ -521,7 +506,7 @@ fun DetailsScreen(
                                     modifier = Modifier.testTag("details_switch_source_button"),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.SwapHoriz,
+                                        imageVector = FlowbornIcons.SwapHoriz,
                                         contentDescription = "Switch Source",
                                         tint = providerAccent,
                                         modifier = Modifier.size(16.dp),
@@ -535,7 +520,7 @@ fun DetailsScreen(
                                 }
                                 IconButton(onClick = viewModel::toggleSortOrder) {
                                     Icon(
-                                        imageVector = Icons.Rounded.SwapVert,
+                                        imageVector = FlowbornIcons.SwapVert,
                                         contentDescription = "Sort chapters",
                                         tint = providerAccent,
                                     )
@@ -587,7 +572,7 @@ fun DetailsScreen(
                                         ),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.SwapHoriz,
+                                            imageVector = FlowbornIcons.SwapHoriz,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
                                         )
@@ -713,7 +698,7 @@ fun DetailsScreen(
                             }
                             if (isSelected) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
+                                    imageVector = FlowbornIcons.CheckBadge,
                                     contentDescription = "Active",
                                     tint = providerAccent,
                                 )
@@ -771,7 +756,7 @@ fun DetailsScreen(
                                     }
                                 }
                                 Icon(
-                                    imageVector = if (isActive) Icons.Rounded.CheckCircle else Icons.Rounded.AutoStories,
+                                    imageVector = if (isActive) FlowbornIcons.CheckBadge else FlowbornIcons.BookOpen,
                                     contentDescription = "Load in-app from ${src.name}",
                                     tint = providerAccent,
                                     modifier = Modifier.size(18.dp),
@@ -839,7 +824,7 @@ private fun DetailsHeroHeader(
                 ) {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("details_back_button")) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = FlowbornIcons.ArrowBack,
                             contentDescription = stringResource(R.string.back),
                             tint = colors.mist,
                         )
@@ -863,7 +848,7 @@ private fun DetailsHeroHeader(
                             modifier = Modifier.testTag("details_save_button"),
                         ) {
                             Icon(
-                                imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                imageVector = if (isSaved) FlowbornIcons.Bookmark else FlowbornIcons.BookmarkOutlined,
                                 contentDescription = "Save",
                                 tint = if (isSaved) accentColor else colors.mist,
                             )
@@ -945,7 +930,7 @@ private fun DetailsHeroHeader(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Star,
+                                    imageVector = FlowbornIcons.Star,
                                     contentDescription = null,
                                     tint = Amber,
                                     modifier = Modifier.size(15.dp),
@@ -1031,7 +1016,7 @@ private fun TrailerFeatureCard(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
+                                imageVector = FlowbornIcons.Play,
                                 contentDescription = stringResource(R.string.watch_trailer),
                                 tint = colors.ink,
                                 modifier = Modifier.size(26.dp),
@@ -1072,7 +1057,7 @@ private fun ContinuationSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.PlayCircle,
+                imageVector = FlowbornIcons.PlayBadge,
                 contentDescription = null,
                 tint = accentColor,
                 modifier = Modifier.size(18.dp),
@@ -1145,7 +1130,7 @@ private fun ContinuationSection(
                         }
                     }
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        imageVector = FlowbornIcons.ArrowForward,
                         contentDescription = "Open continuation",
                         tint = accentColor,
                     )
@@ -1282,7 +1267,7 @@ private fun ChapterRowItem(
             }
             if (isLastRead) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
+                    imageVector = FlowbornIcons.CheckBadge,
                     contentDescription = "Last read",
                     tint = accentColor,
                 )
@@ -1332,7 +1317,7 @@ private fun EverythingMoeSourcesStrip(
                             color = if (active) accentColor else colors.mist,
                         )
                         Icon(
-                            imageVector = if (active) Icons.Rounded.CheckCircle else Icons.Rounded.AutoStories,
+                            imageVector = if (active) FlowbornIcons.CheckBadge else FlowbornIcons.BookOpen,
                             contentDescription = "Read in-app on ${src.name}",
                             tint = accentColor,
                             modifier = Modifier.size(15.dp),
@@ -1380,7 +1365,7 @@ private fun TrailerPlayerDialog(
                     )
                     IconButton(onClick = onDismiss) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = FlowbornIcons.Close,
                             contentDescription = "Close trailer",
                             tint = colors.mistMuted,
                         )
@@ -1420,7 +1405,7 @@ private fun TrailerPlayerDialog(
                         },
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            imageVector = FlowbornIcons.OpenInNew,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FlowbornIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,12 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,7 +105,7 @@ fun ExtensionsScreen(viewModel: ExtensionsViewModel) {
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.Sync,
+                        imageVector = FlowbornIcons.Sync,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -128,7 +123,7 @@ fun ExtensionsScreen(viewModel: ExtensionsViewModel) {
             },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Rounded.Search,
+                    imageVector = FlowbornIcons.Search,
                     contentDescription = null,
                     tint = colors.accent,
                 )
@@ -137,7 +132,7 @@ fun ExtensionsScreen(viewModel: ExtensionsViewModel) {
                 if (state.query.isNotBlank()) {
                     IconButton(onClick = { viewModel.updateQuery("") }) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = FlowbornIcons.Close,
                             contentDescription = "Clear search",
                             tint = colors.mistMuted,
                         )
@@ -305,7 +300,7 @@ fun ExtensionsScreen(viewModel: ExtensionsViewModel) {
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.AutoStories,
+                                                imageVector = FlowbornIcons.BookOpen,
                                                 contentDescription = null,
                                                 tint = colors.accent,
                                                 modifier = Modifier.size(13.dp),
@@ -333,7 +328,7 @@ fun ExtensionsScreen(viewModel: ExtensionsViewModel) {
                                         )
                                     } else {
                                         Icon(
-                                            imageVector = Icons.Rounded.Speed,
+                                            imageVector = FlowbornIcons.Speed,
                                             contentDescription = null,
                                             tint = colors.accent,
                                             modifier = Modifier.size(15.dp),

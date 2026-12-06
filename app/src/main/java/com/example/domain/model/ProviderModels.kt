@@ -80,8 +80,16 @@ data class ProviderHealthInfo(
 data class ProviderAuthState(
     val isAuthenticated: Boolean = false,
     val username: String? = null,
+    val avatarUrl: String? = null,
     val expiresAtMs: Long? = null,
+    val lastSyncMs: Long = 0L,
     val authMethodLabel: String = "Public Read-Only",
+)
+
+data class ProviderProfile(
+    val userId: String,
+    val username: String,
+    val avatarUrl: String? = null,
 )
 
 data class CrossProviderMatchCandidate(

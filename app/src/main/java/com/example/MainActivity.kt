@@ -1,10 +1,12 @@
 package com.example
 
+import com.example.ui.components.FlowbornIcons
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
@@ -36,17 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -68,7 +59,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -146,7 +136,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun SystemBarColors() {
         val colors = LocalFlowbornColors.current
-        val activity = LocalContext.current as? ComponentActivity ?: return
+        val activity = LocalActivity.current as? ComponentActivity ?: return
         LaunchedEffect(colors.isLight, colors.ink) {
             val style = SystemBarStyle.auto(
                 lightScrim = Color.Transparent.toArgb(),
@@ -207,40 +197,40 @@ private val TOP_LEVEL_DESTINATIONS = listOf(
         route = HomeRoute,
         routeClass = HomeRoute::class,
         label = "HOME",
-        selectedIcon = Icons.Rounded.Home,
-        unselectedIcon = Icons.Outlined.Home,
+        selectedIcon = FlowbornIcons.Home,
+        unselectedIcon = FlowbornIcons.HomeOutlined,
         tag = "nav_home",
     ),
     TopLevelDestination(
         route = DiscoverRoute(),
         routeClass = DiscoverRoute::class,
         label = "DISCOVER",
-        selectedIcon = Icons.Rounded.Explore,
-        unselectedIcon = Icons.Outlined.Explore,
+        selectedIcon = FlowbornIcons.Discover,
+        unselectedIcon = FlowbornIcons.DiscoverOutlined,
         tag = "nav_discover",
     ),
     TopLevelDestination(
         route = LibraryRoute,
         routeClass = LibraryRoute::class,
         label = "LIBRARY",
-        selectedIcon = Icons.Rounded.Bookmarks,
-        unselectedIcon = Icons.Outlined.Bookmarks,
+        selectedIcon = FlowbornIcons.Library,
+        unselectedIcon = FlowbornIcons.LibraryOutlined,
         tag = "nav_library",
     ),
     TopLevelDestination(
         route = ExtensionsRoute,
         routeClass = ExtensionsRoute::class,
         label = "SOURCES",
-        selectedIcon = Icons.Rounded.Extension,
-        unselectedIcon = Icons.Outlined.Extension,
+        selectedIcon = FlowbornIcons.Sources,
+        unselectedIcon = FlowbornIcons.SourcesOutlined,
         tag = "nav_extensions",
     ),
     TopLevelDestination(
         route = SettingsRoute,
         routeClass = SettingsRoute::class,
         label = "SETTINGS",
-        selectedIcon = Icons.Rounded.Settings,
-        unselectedIcon = Icons.Outlined.Settings,
+        selectedIcon = FlowbornIcons.Settings,
+        unselectedIcon = FlowbornIcons.SettingsOutlined,
         tag = "nav_settings",
     ),
 )

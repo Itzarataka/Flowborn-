@@ -144,6 +144,9 @@ class LibraryViewModel(
     fun getCustomClientId(provider: ApiProvider): String =
         apiProviderManager.settingsManager.getCustomOAuthClientId(provider)
 
+    fun hasOAuthClientConfig(provider: ApiProvider): Boolean =
+        apiProviderManager.settingsManager.hasOAuthClientConfig(provider)
+
     fun saveCustomClientId(provider: ApiProvider, clientId: String) {
         apiProviderManager.settingsManager.saveCustomOAuthClientId(provider, clientId)
     }
@@ -426,6 +429,9 @@ class SettingsViewModel(
 
     fun getCustomClientId(provider: ApiProvider): String =
         apiProviderManager.settingsManager.getCustomOAuthClientId(provider)
+
+    fun hasOAuthClientConfig(provider: ApiProvider): Boolean =
+        apiProviderManager.settingsManager.hasOAuthClientConfig(provider)
 
     fun saveCustomClientId(provider: ApiProvider, clientId: String) {
         apiProviderManager.settingsManager.saveCustomOAuthClientId(provider, clientId)

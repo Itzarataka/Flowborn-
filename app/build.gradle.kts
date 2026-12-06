@@ -9,6 +9,9 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+fun oauthBuildValue(name: String): String =
+  "\"" + (System.getenv(name) ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -21,8 +24,8 @@ android {
     versionName = "1.1.0-beta"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    buildConfigField("String", "MAL_CLIENT_ID", "\"\"")
-    buildConfigField("String", "ANILIST_CLIENT_ID", "\"\"")
+    buildConfigField("String", "MAL_CLIENT_ID", oauthBuildValue("MAL_CLIENT_ID"))
+    buildConfigField("String", "ANILIST_CLIENT_ID", oauthBuildValue("ANILIST_CLIENT_ID"))
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -80,6 +83,8 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("MAL_CLIENT_ID")
+  ignoreList.add("ANILIST_CLIENT_ID")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -95,8 +100,6 @@ dependencies {
   // implementation(libs.androidx.camera.core)
   // implementation(libs.androidx.camera.lifecycle)
   // implementation(libs.androidx.camera.view)
-  implementation(libs.androidx.compose.material.icons.core)
-  implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)

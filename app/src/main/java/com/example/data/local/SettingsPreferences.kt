@@ -20,7 +20,7 @@ private val Context.dataStore by preferencesDataStore(name = "flowborn_settings"
 
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.FLOWBORN_DARK,
-    val accentPreset: AccentPreset = AccentPreset.MINT,
+    val accentPreset: AccentPreset = AccentPreset.LAVENDER,
     val useDynamicColor: Boolean = false,
     val readerMode: ReaderMode = ReaderMode.WEBTOON,
     val dataSaver: Boolean = true,
@@ -61,7 +61,7 @@ class SettingsPreferences(private val context: Context) {
             themeMode = ThemeMode.entries.firstOrNull { it.key == prefs[Keys.THEME_MODE] }
                 ?: ThemeMode.FLOWBORN_DARK,
             accentPreset = AccentPreset.entries.firstOrNull { it.key == prefs[Keys.ACCENT_PRESET] }
-                ?: AccentPreset.MINT,
+                ?: AccentPreset.LAVENDER,
             useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             readerMode = ReaderMode.fromKey(prefs[Keys.READER_MODE]),
             dataSaver = prefs[Keys.DATA_SAVER] ?: true,

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FlowbornIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -30,12 +31,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddLink
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -173,14 +168,14 @@ fun LibraryScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Icon(
-                                        imageVector = if (connected) Icons.Rounded.CheckCircle else Icons.Rounded.AddLink,
+                                        imageVector = if (connected) FlowbornIcons.CheckBadge else FlowbornIcons.AddLink,
                                         contentDescription = null,
                                         tint = if (connected) Mint else colors.mistMuted,
                                         modifier = Modifier.size(14.dp),
                                     )
                                     Text(
                                         text = if (connected) {
-                                            auth?.username?.takeIf { it.isNotBlank() } ?: provider.shortBadge
+                                            auth.username?.takeIf { it.isNotBlank() } ?: provider.shortBadge
                                         } else {
                                             provider.shortBadge
                                         },
@@ -219,7 +214,7 @@ fun LibraryScreen(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = Icons.Rounded.Sync,
+                                    imageVector = FlowbornIcons.Sync,
                                     contentDescription = "Sync trackers now",
                                     tint = colors.ink,
                                     modifier = Modifier.size(15.dp),
@@ -395,7 +390,7 @@ fun LibraryScreen(
                                             }
                                         }
                                         Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
+                                            imageVector = FlowbornIcons.Play,
                                             contentDescription = "Resume",
                                             tint = providerAccent,
                                         )
@@ -436,6 +431,7 @@ fun LibraryScreen(
         ConnectTrackerDialog(
             provider = provider,
             initialClientId = viewModel.getCustomClientId(provider),
+            isOAuthConfigured = viewModel.hasOAuthClientConfig(provider),
             builtInOAuthUrl = { override -> viewModel.buildOAuthUrl(provider, override) },
             isBusy = isConnecting,
             onSaveClientId = { cid -> viewModel.saveCustomClientId(provider, cid) },
@@ -537,7 +533,7 @@ private fun LibraryPosterCard(
                         .size(34.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
+                        imageVector = FlowbornIcons.Trash,
                         contentDescription = "Remove from library",
                         tint = Color.White.copy(alpha = 0.88f),
                         modifier = Modifier.size(16.dp),

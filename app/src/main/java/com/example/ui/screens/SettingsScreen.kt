@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FlowbornIcons
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,15 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.ProviderAuthState
@@ -210,7 +205,7 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                             } else {
                                 Icon(
-                                    imageVector = Icons.Rounded.Sync,
+                                    imageVector = FlowbornIcons.Sync,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -251,7 +246,29 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            ProviderLogoMark(provider = provider, size = 38.dp)
+                            Box(modifier = Modifier.size(40.dp)) {
+                                if (isConnected && !auth.avatarUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = auth.avatarUrl,
+                                        contentDescription = "${provider.displayName} avatar",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape)
+                                            .background(colors.inkCard),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .background(colors.inkRaised, CircleShape)
+                                            .padding(2.dp),
+                                    ) {
+                                        ProviderLogoMark(provider = provider, size = 16.dp)
+                                    }
+                                } else {
+                                    ProviderLogoMark(provider = provider, size = 38.dp)
+                                }
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -264,7 +281,7 @@ fun SettingsScreen(
                                     )
                                     if (isConnected) {
                                         Icon(
-                                            imageVector = Icons.Rounded.CheckCircle,
+                                            imageVector = FlowbornIcons.CheckBadge,
                                             contentDescription = "Connected",
                                             tint = colors.success,
                                             modifier = Modifier.size(15.dp),
@@ -273,7 +290,7 @@ fun SettingsScreen(
                                 }
                                 Text(
                                     text = if (isConnected) {
-                                        "Connected as ${auth?.username ?: "Account"}"
+                                        "Connected as ${auth.username ?: "Account"}"
                                     } else {
                                         "Not connected — tap Connect to sync"
                                     },
@@ -282,6 +299,22 @@ fun SettingsScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (isConnected) {
+                                    val syncMs = auth.lastSyncMs
+                                    Text(
+                                        text = if (syncMs > 0L) {
+                                            "${auth.authMethodLabel} · Last sync " +
+                                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                                    .format(Date(syncMs))
+                                        } else {
+                                            "${auth.authMethodLabel} · Ready for first sync"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.mistMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                             if (isConnected) {
                                 OutlinedButton(
@@ -305,7 +338,7 @@ fun SettingsScreen(
                                     modifier = Modifier.testTag("connect_tracker_${provider.id}"),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Link,
+                                        imageVector = FlowbornIcons.Link,
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp),
                                     )
@@ -339,7 +372,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.CloudDone,
+                                imageVector = FlowbornIcons.CloudCheck,
                                 contentDescription = "Cloud sync active",
                                 tint = colors.success,
                                 modifier = Modifier.size(28.dp),
@@ -374,7 +407,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AccountCircle,
+                                imageVector = FlowbornIcons.Account,
                                 contentDescription = null,
                                 tint = colors.accent,
                                 modifier = Modifier.size(30.dp),
@@ -477,7 +510,7 @@ fun SettingsScreen(
                             modifier = Modifier.testTag("restore_default_provider_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Restore,
+                                imageVector = FlowbornIcons.Restore,
                                 contentDescription = null,
                                 tint = colors.accent,
                                 modifier = Modifier.size(16.dp),
@@ -718,6 +751,7 @@ fun SettingsScreen(
         ConnectTrackerDialog(
             provider = provider,
             initialClientId = viewModel.getCustomClientId(provider),
+            isOAuthConfigured = viewModel.hasOAuthClientConfig(provider),
             builtInOAuthUrl = { override -> viewModel.buildOAuthUrl(provider, override) },
             isBusy = isConnectingTracker,
             onSaveClientId = { cid -> viewModel.saveCustomClientId(provider, cid) },
@@ -818,7 +852,7 @@ private fun ProviderStatusDetailCard(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.SwapHoriz,
+                            imageVector = FlowbornIcons.SwapHoriz,
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier.size(15.dp),
@@ -844,7 +878,7 @@ private fun ProviderStatusDetailCard(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            imageVector = FlowbornIcons.Refresh,
                             contentDescription = null,
                             tint = colors.mist,
                             modifier = Modifier.size(15.dp),

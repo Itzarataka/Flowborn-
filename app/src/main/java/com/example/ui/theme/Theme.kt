@@ -27,9 +27,9 @@ data class FlowbornColors(
     val mist: Color = Mist,
     val mistMuted: Color = MistMuted,
     val mistDim: Color = MistDim,
-    val accent: Color = Mint,
-    val accentDark: Color = MintDark,
-    val accentGlow: Color = MintGlow,
+    val accent: Color = Lavender,
+    val accentDark: Color = LavenderDeep,
+    val accentGlow: Color = LavenderGlow,
     val coral: Color = Coral,
     val amber: Color = Amber,
     val sky: Color = Sky,
@@ -49,7 +49,7 @@ val FlowbornShapes = Shapes(
 @Composable
 fun FlowbornTheme(
     themeMode: ThemeMode = ThemeMode.FLOWBORN_DARK,
-    accentPreset: AccentPreset = AccentPreset.MINT,
+    accentPreset: AccentPreset = AccentPreset.LAVENDER,
     useDynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -73,10 +73,12 @@ fun FlowbornTheme(
     }
     val accentDark = if (dynamicScheme != null) {
         dynamicScheme.primary
-    } else if (accentPreset == AccentPreset.MINT && !isLight) {
-        MintDark
     } else {
-        accentColor
+        when {
+            accentPreset == AccentPreset.LAVENDER && !isLight -> LavenderDeep
+            accentPreset == AccentPreset.MINT && !isLight -> MintDark
+            else -> accentColor
+        }
     }
 
     val customColors = when {

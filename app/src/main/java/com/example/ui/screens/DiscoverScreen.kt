@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FlowbornIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -32,9 +33,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -158,7 +156,7 @@ fun DiscoverScreen(
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Rounded.Search,
+                            imageVector = FlowbornIcons.Search,
                             contentDescription = null,
                             tint = providerAccent,
                         )
@@ -167,7 +165,7 @@ fun DiscoverScreen(
                         if (state.query.isNotBlank()) {
                             IconButton(onClick = { viewModel.updateQuery("") }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Close,
+                                    imageVector = FlowbornIcons.Close,
                                     contentDescription = "Clear search",
                                     tint = colors.mistMuted,
                                 )

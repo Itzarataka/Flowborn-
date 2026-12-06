@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FlowbornIcons
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -32,13 +33,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -435,7 +429,7 @@ private fun HomeTopHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.Search,
+                        imageVector = FlowbornIcons.Search,
                         contentDescription = stringResource(R.string.search_pill_label),
                         tint = colors.mist,
                         modifier = Modifier.size(20.dp),
@@ -536,7 +530,7 @@ private fun HeroSpotlightCarousel(
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Star,
+                                        imageVector = FlowbornIcons.Star,
                                         contentDescription = null,
                                         tint = colors.amber,
                                         modifier = Modifier.size(10.dp),
@@ -617,7 +611,7 @@ private fun HeroSpotlightCarousel(
                                 modifier = Modifier.height(48.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.AutoStories,
+                                    imageVector = FlowbornIcons.BookOpen,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -643,7 +637,7 @@ private fun HeroSpotlightCarousel(
                                     modifier = Modifier.size(48.dp),
                                 ) {
                                     Icon(
-                                        imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                        imageVector = if (isSaved) FlowbornIcons.Bookmark else FlowbornIcons.BookmarkOutlined,
                                         contentDescription = if (isSaved) "Saved" else "Save",
                                         tint = if (isSaved) accentColor else colors.mist,
                                     )
@@ -799,7 +793,7 @@ private fun ContinueReadingShelf(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
+                                    imageVector = FlowbornIcons.Play,
                                     contentDescription = "Resume",
                                     tint = accentColor,
                                     modifier = Modifier.size(18.dp),
