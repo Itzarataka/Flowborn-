@@ -25,22 +25,29 @@ import kotlinx.coroutines.withContext
 
 class GoogleAuthHelper(private val context: Context) {
 
-    private val auth: FirebaseAuth = Firebase.auth
-    private val credentialManager: CredentialManager = CredentialManager.create(context)
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull()
+    private val credentialManager: CredentialManager by lazy { CredentialManager.create(context) }
 
     val currentUser: FirebaseUser?
-        get() = auth.currentUser
+        get() = auth?.currentUser
 
     val authStateFlow: Flow<FirebaseUser?> = callbackFlow {
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            trySend(firebaseAuth.currentUser)
+        val firebaseAuth = auth
+        if (firebaseAuth == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
         }
-        auth.addAuthStateListener(listener)
-        trySend(auth.currentUser)
-        awaitClose { auth.removeAuthStateListener(listener) }
+        val listener = FirebaseAuth.AuthStateListener { fa ->
+            trySend(fa.currentUser)
+        }
+        firebaseAuth.addAuthStateListener(listener)
+        trySend(firebaseAuth.currentUser)
+        awaitClose { firebaseAuth.removeAuthStateListener(listener) }
     }
 
     suspend fun signInInteractive(activityContext: Context): Result<FirebaseUser> {
+        val firebaseAuth = auth ?: return Result.failure(Exception("Google sign-in not available in this build"))
         return try {
             val webClientId = runCatching { context.getString(R.string.default_web_client_id) }.getOrDefault("")
             if (webClientId.isBlank() || webClientId.startsWith("YOUR_")) {
@@ -57,7 +64,7 @@ class GoogleAuthHelper(private val context: Context) {
             )
             val googleCred = GoogleIdTokenCredential.createFrom(result.credential.data)
             val firebaseCred = GoogleAuthProvider.getCredential(googleCred.idToken, null)
-            val authResult = auth.signInWithCredential(firebaseCred).await()
+            val authResult = firebaseAuth.signInWithCredential(firebaseCred).await()
             val user = authResult.user ?: error("Sign-in returned no user")
             Result.success(user)
         } catch (e: GetCredentialCancellationException) {
@@ -71,15 +78,16 @@ class GoogleAuthHelper(private val context: Context) {
     }
 
     suspend fun signInWithGitHub(activity: android.app.Activity): Result<FirebaseUser> {
+        val firebaseAuth = auth ?: return Result.failure(Exception("GitHub sign-in not available in this build"))
         return try {
             val provider = com.google.firebase.auth.OAuthProvider.newBuilder("github.com")
                 .setScopes(listOf("read:user", "user:email"))
                 .build()
-            val pending = auth.pendingAuthResult
+            val pending = firebaseAuth.pendingAuthResult
             val authResult = if (pending != null) {
                 pending.await()
             } else {
-                auth.startActivityForSignInWithProvider(activity, provider).await()
+                firebaseAuth.startActivityForSignInWithProvider(activity, provider).await()
             }
             val user = authResult.user ?: error("GitHub sign-in returned no user")
             Result.success(user)
@@ -90,7 +98,8 @@ class GoogleAuthHelper(private val context: Context) {
     }
 
     suspend fun attemptSilentSignIn(activityContext: Context): FirebaseUser? {
-        if (auth.currentUser != null) return auth.currentUser
+        val firebaseAuth = auth ?: return null
+        if (firebaseAuth.currentUser != null) return firebaseAuth.currentUser
         return runCatching {
             val webClientId = runCatching { context.getString(R.string.default_web_client_id) }.getOrDefault("")
             if (webClientId.isBlank() || webClientId.startsWith("YOUR_")) return@runCatching null
@@ -105,13 +114,13 @@ class GoogleAuthHelper(private val context: Context) {
             val result = credentialManager.getCredential(activityContext, request)
             val googleCred = GoogleIdTokenCredential.createFrom(result.credential.data)
             val firebaseCred = GoogleAuthProvider.getCredential(googleCred.idToken, null)
-            auth.signInWithCredential(firebaseCred).await().user
+            firebaseAuth.signInWithCredential(firebaseCred).await().user
         }.getOrNull()
     }
 
     suspend fun signOut() {
         withContext(NonCancellable) {
-            auth.signOut()
+            auth?.signOut()
             runCatching {
                 credentialManager.clearCredentialState(ClearCredentialStateRequest())
             }

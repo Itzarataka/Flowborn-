@@ -35,13 +35,15 @@ data class CloudProviderSettings(
 class FirestoreSyncRepository(context: Context) {
 
     // Always bind to the provisioned named Firestore database — NEVER the (default) instance.
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(
-        context.getString(R.string.firestore_database_id)
-    )
+    private val firestore: FirebaseFirestore? = runCatching {
+        FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
+    }.getOrNull()
     private val json = NetworkClient.json
+    private val unavailable = Result.failure<Unit>(Exception("Cloud sync not available in this build"))
 
     fun observeProviderSettings(uid: String): Flow<CloudProviderSettings?> = callbackFlow {
-        val ref = firestore.collection("users").document(uid)
+        val fs = firestore ?: run { trySend(null); awaitClose { }; return@callbackFlow }
+        val ref = fs.collection("users").document(uid)
             .collection("provider_settings").document("config")
         val reg = ref.addSnapshotListener { snap, err ->
             if (err != null) {
@@ -71,7 +73,8 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     fun observeRemoteLibrary(uid: String): Flow<List<LibraryEntity>> = callbackFlow {
-        val ref = firestore.collection("users").document(uid).collection("library")
+        val fs = firestore ?: run { trySend(emptyList()); awaitClose { }; return@callbackFlow }
+        val ref = fs.collection("users").document(uid).collection("library")
         val reg = ref.addSnapshotListener { snap, err ->
             if (err != null) {
                 Log.w(TAG, "observeRemoteLibrary error: ${err.code}", err)
@@ -112,7 +115,8 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     fun observeRemoteHistory(uid: String): Flow<List<HistoryEntity>> = callbackFlow {
-        val ref = firestore.collection("users").document(uid).collection("history")
+        val fs = firestore ?: run { trySend(emptyList()); awaitClose { }; return@callbackFlow }
+        val ref = fs.collection("users").document(uid).collection("history")
         val reg = ref.addSnapshotListener { snap, err ->
             if (err != null) {
                 Log.w(TAG, "observeRemoteHistory error: ${err.code}", err)
@@ -152,13 +156,14 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     suspend fun saveUserProfile(uid: String, displayName: String?, email: String?): Result<Unit> {
+        val fs = firestore ?: return unavailable
         return try {
             val data = hashMapOf<String, Any>(
                 "displayName" to displayName.orEmpty().take(120),
                 "email" to email.orEmpty().take(160),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            firestore.collection("users").document(uid).set(data, SetOptions.merge()).await()
+            fs.collection("users").document(uid).set(data, SetOptions.merge()).await()
             Result.success(Unit)
         } catch (e: Exception) {
             handleFirestoreError(e)
@@ -167,8 +172,9 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     suspend fun saveProviderSettings(uid: String, settings: CloudProviderSettings): Result<Unit> {
+        val fs = firestore ?: return unavailable
         return try {
-            val docRef = firestore.collection("users").document(uid)
+            val docRef = fs.collection("users").document(uid)
                 .collection("provider_settings").document("config")
             val existing = docRef.get().await()
             val payload = hashMapOf<String, Any>(
@@ -196,9 +202,10 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     suspend fun upsertBookmark(uid: String, entity: LibraryEntity): Result<Unit> {
+        val fs = firestore ?: return unavailable
         return try {
             val key = sanitizeDocId(entity.canonicalKey.ifBlank { "media_${entity.mediaId}" })
-            val docRef = firestore.collection("users").document(uid).collection("library").document(key)
+            val docRef = fs.collection("users").document(uid).collection("library").document(key)
             val existing = docRef.get().await()
             val payload = hashMapOf<String, Any?>(
                 "canonicalKey" to key,
@@ -227,9 +234,10 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     suspend fun deleteBookmark(uid: String, entity: LibraryEntity): Result<Unit> {
+        val fs = firestore ?: return unavailable
         return try {
             val key = sanitizeDocId(entity.canonicalKey.ifBlank { "media_${entity.mediaId}" })
-            firestore.collection("users").document(uid).collection("library").document(key).delete().await()
+            fs.collection("users").document(uid).collection("library").document(key).delete().await()
             Result.success(Unit)
         } catch (e: Exception) {
             handleFirestoreError(e)
@@ -238,9 +246,10 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     suspend fun upsertHistory(uid: String, entity: HistoryEntity): Result<Unit> {
+        val fs = firestore ?: return unavailable
         return try {
             val key = sanitizeDocId(entity.canonicalKey.ifBlank { "media_${entity.mediaId}" })
-            val docRef = firestore.collection("users").document(uid).collection("history").document(key)
+            val docRef = fs.collection("users").document(uid).collection("history").document(key)
             val existing = docRef.get().await()
             val payload = hashMapOf<String, Any?>(
                 "canonicalKey" to key,
@@ -268,9 +277,10 @@ class FirestoreSyncRepository(context: Context) {
     }
 
     suspend fun cacheMetadata(uid: String, media: MangaMedia): Result<Unit> {
+        val fs = firestore ?: return unavailable
         return try {
             val docId = sanitizeDocId("${media.provider.id}_${media.originalId}")
-            val docRef = firestore.collection("users").document(uid).collection("metadata_cache").document(docId)
+            val docRef = fs.collection("users").document(uid).collection("metadata_cache").document(docId)
             val payloadStr = json.encodeToString(media.copy(recommendations = emptyList(), relations = emptyList()))
                 .take(48000)
             val existing = docRef.get().await()
