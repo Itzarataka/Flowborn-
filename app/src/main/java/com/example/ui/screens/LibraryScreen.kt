@@ -435,11 +435,6 @@ fun LibraryScreen(
             builtInOAuthUrl = { override -> viewModel.buildOAuthUrl(provider, override) },
             isBusy = isConnecting,
             onSaveClientId = { cid -> viewModel.saveCustomClientId(provider, cid) },
-            onConnectKitsuCredentials = { user, pass ->
-                viewModel.signInKitsu(user, pass) { ok ->
-                    if (ok) connectDialogProvider = null
-                }
-            },
             onDismiss = { connectDialogProvider = null },
         )
     }

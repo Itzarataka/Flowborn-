@@ -20,8 +20,8 @@ android {
     applicationId = "com.aistudio.flowborn.k9xmq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0-beta"
+    versionCode = 3
+    versionName = "1.1.0-beta-3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "MAL_CLIENT_ID", oauthBuildValue("MAL_CLIENT_ID"))

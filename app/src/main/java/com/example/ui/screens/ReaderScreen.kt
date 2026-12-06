@@ -2,11 +2,20 @@ package com.example.ui.screens
 
 import com.example.ui.components.FlowbornIcons
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,23 +53,33 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +89,9 @@ import com.example.domain.model.NovelReaderTheme
 import com.example.domain.model.ReaderContentType
 import com.example.domain.model.ReaderMode
 import com.example.ui.components.KindBadge
+import com.example.ui.components.rememberReducedMotionEnabled
 import com.example.ui.theme.LocalFlowbornColors
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,11 +100,28 @@ fun ReaderScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val readerSettings by viewModel.readerSettings.collectAsStateWithLifecycle()
     val colors = LocalFlowbornColors.current
 
     var hudVisible by remember { mutableStateOf(true) }
     var showChapterSheet by remember { mutableStateOf(false) }
     var showSourceSheet by remember { mutableStateOf(false) }
+    var showReaderSettings by remember { mutableStateOf(false) }
+
+    val view = LocalView.current
+    DisposableEffect(readerSettings.keepScreenOn) {
+        view.keepScreenOn = readerSettings.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+
+    if (showReaderSettings) {
+        ReaderSettingsScreen(
+            settings = readerSettings,
+            onUpdate = viewModel::updateReaderSettings,
+            onBack = { showReaderSettings = false },
+        )
+        return
+    }
 
     val novelBg = when (state.novelTheme) {
         NovelReaderTheme.DARK -> colors.ink
@@ -262,6 +300,7 @@ fun ReaderScreen(
                                     url = url,
                                     pageNumber = idx + 1,
                                     contentScale = ContentScale.FillWidth,
+                                    manualZoom = false,
                                     modifier = Modifier
                                         .widthIn(max = 640.dp)
                                         .fillMaxWidth()
@@ -331,13 +370,23 @@ fun ReaderScreen(
                     }
                     LazyColumn(
                         state = listState,
+                        verticalArrangement = if (readerSettings.spacedPages) {
+                            Arrangement.spacedBy(8.dp)
+                        } else {
+                            Arrangement.Top
+                        },
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         itemsIndexed(state.pageUrls, key = { idx, url -> "${idx}_$url" }) { idx, url ->
                             ReaderPageImage(
                                 url = url,
                                 pageNumber = idx + 1,
-                                contentScale = ContentScale.FillWidth,
+                                contentScale = if (readerSettings.cropBorders) {
+                                    ContentScale.Crop
+                                } else {
+                                    ContentScale.FillWidth
+                                },
+                                manualZoom = readerSettings.manualZoom,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -366,7 +415,12 @@ fun ReaderScreen(
                         ReaderPageImage(
                             url = state.pageUrls[page],
                             pageNumber = page + 1,
-                            contentScale = ContentScale.Fit,
+                            contentScale = if (readerSettings.cropBorders) {
+                                ContentScale.Crop
+                            } else {
+                                ContentScale.Fit
+                            },
+                            manualZoom = readerSettings.manualZoom,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -452,6 +506,16 @@ fun ReaderScreen(
                             )
                         }
                     }
+                    IconButton(
+                        onClick = { showReaderSettings = true },
+                        modifier = Modifier.testTag("reader_settings_button"),
+                    ) {
+                        Icon(
+                            imageVector = FlowbornIcons.Settings,
+                            contentDescription = "Reader Settings",
+                            tint = colors.mist,
+                        )
+                    }
                     IconButton(onClick = { showChapterSheet = true }) {
                         Icon(
                             imageVector = FlowbornIcons.List,
@@ -503,11 +567,13 @@ fun ReaderScreen(
                             }
                             else -> state.currentChapter?.displayLabel ?: ""
                         }
-                        Text(
-                            text = progressText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.mist,
-                        )
+                        if (!readerSettings.hidePage) {
+                            Text(
+                                text = progressText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.mist,
+                            )
+                        }
                         IconButton(onClick = viewModel::openNextChapter) {
                             Icon(
                                 imageVector = FlowbornIcons.ArrowForward,
@@ -784,6 +850,131 @@ fun ReaderScreen(
 
 @Composable
 private fun ReaderPageImage(
+    url: String,
+    pageNumber: Int,
+    contentScale: ContentScale,
+    manualZoom: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!manualZoom) {
+        ReaderPageImageContent(
+            url = url,
+            pageNumber = pageNumber,
+            contentScale = contentScale,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val reducedMotion = rememberReducedMotionEnabled()
+    val scope = rememberCoroutineScope()
+    var viewport by remember(url) { mutableStateOf(IntSize.Zero) }
+    var scale by remember(url) { mutableStateOf(ReaderZoom.MIN_SCALE) }
+    var offset by remember(url) { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = Modifier
+            .clipToBounds()
+            .onSizeChanged { viewport = it }
+            .pointerInput(url, viewport) {
+                if (viewport.width == 0 || viewport.height == 0) return@pointerInput
+                val viewportWidth = viewport.width.toFloat()
+                val viewportHeight = viewport.height.toFloat()
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var multiTouch = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount >= 2) {
+                            multiTouch = true
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid(useCurrent = true)
+                            if (zoom != 1f || pan != Offset.Zero) {
+                                val (newScale, newOffset) = ReaderZoom.transform(
+                                    scale = scale,
+                                    offset = offset,
+                                    centroid = centroid,
+                                    pan = pan,
+                                    zoom = zoom,
+                                    viewportWidth = viewportWidth,
+                                    viewportHeight = viewportHeight,
+                                )
+                                scale = newScale
+                                offset = newOffset
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } else if (
+                            pressedCount == 1 &&
+                            !multiTouch &&
+                            scale > ReaderZoom.MIN_SCALE
+                        ) {
+                            val pan = event.calculatePan()
+                            if (pan != Offset.Zero) {
+                                val before = offset
+                                val after = ReaderZoom.pan(
+                                    offset = before,
+                                    pan = pan,
+                                    scale = scale,
+                                    viewportWidth = viewportWidth,
+                                    viewportHeight = viewportHeight,
+                                )
+                                if (after != before) {
+                                    offset = after
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            .pointerInput(url) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (scale > ReaderZoom.MIN_SCALE || offset != Offset.Zero) {
+                            val startScale = scale
+                            val startOffset = offset
+                            if (reducedMotion) {
+                                scale = ReaderZoom.MIN_SCALE
+                                offset = Offset.Zero
+                            } else {
+                                scope.launch {
+                                    animate(
+                                        initialValue = 0f,
+                                        targetValue = 1f,
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                    ) { fraction, _ ->
+                                        scale = startScale +
+                                            (ReaderZoom.MIN_SCALE - startScale) * fraction
+                                        offset = Offset(
+                                            x = startOffset.x + (0f - startOffset.x) * fraction,
+                                            y = startOffset.y + (0f - startOffset.y) * fraction,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
+                )
+            },
+    ) {
+        ReaderPageImageContent(
+            url = url,
+            pageNumber = pageNumber,
+            contentScale = contentScale,
+            modifier = modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = offset.x
+                translationY = offset.y
+            },
+        )
+    }
+}
+
+@Composable
+private fun ReaderPageImageContent(
     url: String,
     pageNumber: Int,
     contentScale: ContentScale,

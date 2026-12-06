@@ -82,7 +82,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -514,7 +513,6 @@ fun ConnectTrackerDialog(
     builtInOAuthUrl: (String?) -> String?,
     isBusy: Boolean,
     onSaveClientId: (String) -> Unit,
-    onConnectKitsuCredentials: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalFlowbornColors.current
@@ -522,8 +520,6 @@ fun ConnectTrackerDialog(
     val accent = provider.brandAccent()
     val requiresClientId = !isOAuthConfigured
 
-    var kitsuUser by remember { mutableStateOf("") }
-    var kitsuPass by remember { mutableStateOf("") }
     var oauthClientId by remember(provider, initialClientId) { mutableStateOf(initialClientId) }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -570,111 +566,65 @@ fun ConnectTrackerDialog(
                     }
                 }
 
-                if (provider == ApiProvider.KITSU) {
+                val authUrl = remember(provider, oauthClientId, isOAuthConfigured) {
+                    builtInOAuthUrl(oauthClientId.ifBlank { null })
+                }
+                Text(
+                    text = "Sign in securely with ${provider.displayName} to sync your reading list and chapter progress.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.mistMuted,
+                )
+                if (requiresClientId) {
                     OutlinedTextField(
-                        value = kitsuUser,
-                        onValueChange = { kitsuUser = it },
-                        label = { Text("Kitsu Email or Username") },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accent,
-                            focusedLabelColor = accent,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("kitsu_username_input"),
-                    )
-                    OutlinedTextField(
-                        value = kitsuPass,
-                        onValueChange = { kitsuPass = it },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accent,
-                            focusedLabelColor = accent,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("kitsu_password_input"),
-                    )
-                    Button(
-                        onClick = { onConnectKitsuCredentials(kitsuUser, kitsuPass) },
-                        enabled = !isBusy && kitsuUser.isNotBlank() && kitsuPass.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("kitsu_submit_button"),
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text("Sign in to Kitsu", fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    val authUrl = remember(provider, oauthClientId, isOAuthConfigured) {
-                        builtInOAuthUrl(oauthClientId.ifBlank { null })
-                    }
-                    Text(
-                        text = "Sign in securely with ${provider.displayName} to sync your reading list and chapter progress.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.mistMuted,
-                    )
-                    if (requiresClientId) {
-                        OutlinedTextField(
-                            value = oauthClientId,
-                            onValueChange = { oauthClientId = it },
-                            label = { Text("${provider.displayName} OAuth Client ID") },
-                            supportingText = {
-                                Text("Public app ID, not a secret. Redirect URI: flowborn://oauth/callback")
-                            },
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accent,
-                                focusedLabelColor = accent,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("tracker_client_id_input"),
-                        )
-                        Text(
-                            text = "Create an app in the ${provider.displayName} developer console, then add this client ID. It stays on this device.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.mistMuted,
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            val trimmed = oauthClientId.trim()
-                            if (trimmed.isNotBlank()) onSaveClientId(trimmed)
-                            runCatching {
-                                require(!authUrl.isNullOrBlank()) { "Enter a client ID to continue" }
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
-                            }
+                        value = oauthClientId,
+                        onValueChange = { oauthClientId = it },
+                        label = { Text("${provider.displayName} OAuth Client ID") },
+                        supportingText = {
+                            Text("Public app ID, not a secret. Redirect URI: flowborn://oauth/callback")
                         },
-                        enabled = !isBusy && !authUrl.isNullOrBlank(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("tracker_open_oauth_button"),
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                        } else {
-                            Icon(FlowbornIcons.Link, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text("Continue with ${provider.displayName}", fontWeight = FontWeight.Bold)
-                    }
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accent,
+                            focusedLabelColor = accent,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tracker_client_id_input"),
+                    )
                     Text(
-                        text = "You'll return to Flowborn automatically after authorizing.",
+                        text = "Create an app in the ${provider.displayName} developer console, then add this client ID. It stays on this device.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.mistMuted,
                     )
                 }
+                Button(
+                    onClick = {
+                        val trimmed = oauthClientId.trim()
+                        if (trimmed.isNotBlank()) onSaveClientId(trimmed)
+                        runCatching {
+                            require(!authUrl.isNullOrBlank()) { "Enter a client ID to continue" }
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
+                        }
+                    },
+                    enabled = !isBusy && !authUrl.isNullOrBlank(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("tracker_open_oauth_button"),
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                    } else {
+                        Icon(FlowbornIcons.Link, null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text("Continue with ${provider.displayName}", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    text = "You'll return to Flowborn automatically after authorizing.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.mistMuted,
+                )
             }
         }
     }

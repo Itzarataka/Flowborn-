@@ -21,6 +21,7 @@ import com.example.domain.model.MediaKind
 import com.example.domain.model.ProviderAuthState
 import com.example.domain.model.ProviderHealthInfo
 import com.example.domain.model.ReaderMode
+import com.example.domain.model.ReaderSettings
 import com.example.domain.model.ReadingStatus
 import com.example.domain.model.SourceExtension
 import com.example.ui.theme.AccentPreset
@@ -154,41 +155,7 @@ class LibraryViewModel(
     fun buildOAuthUrl(provider: ApiProvider, clientIdOverride: String? = null): String? = when (provider) {
         ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl(clientIdOverride)
         ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl(clientIdOverride)
-        ApiProvider.KITSU -> null
-    }
-
-    fun connectWithInput(provider: ApiProvider, rawInput: String, onComplete: (Boolean) -> Unit = {}) {
-        viewModelScope.launch {
-            _isConnectingTracker.value = true
-            apiProviderManager.settingsManager.connectWithInput(provider, rawInput)
-                .onSuccess { auth ->
-                    apiProviderManager.postToast("Connected ${provider.displayName} (${auth.username})", isError = false)
-                    onComplete(true)
-                    trackerSyncManager.syncBidirectional(pushLocal = true)
-                }
-                .onFailure { err ->
-                    apiProviderManager.postToast(err.message ?: "Connection failed", isError = true)
-                    onComplete(false)
-                }
-            _isConnectingTracker.value = false
-        }
-    }
-
-    fun signInKitsu(username: String, password: String, onComplete: (Boolean) -> Unit = {}) {
-        viewModelScope.launch {
-            _isConnectingTracker.value = true
-            apiProviderManager.settingsManager.signInKitsu(username, password)
-                .onSuccess { auth ->
-                    apiProviderManager.postToast("Connected Kitsu (${auth.username})", isError = false)
-                    onComplete(true)
-                    trackerSyncManager.syncBidirectional(pushLocal = true)
-                }
-                .onFailure { err ->
-                    apiProviderManager.postToast(err.message ?: "Kitsu sign-in failed", isError = true)
-                    onComplete(false)
-                }
-            _isConnectingTracker.value = false
-        }
+        ApiProvider.KITSU -> apiProviderManager.settingsManager.buildKitsuPkceAuthUrl(clientIdOverride)
     }
 
     private data class LibraryTrackerMeta(
@@ -362,6 +329,13 @@ class SettingsViewModel(
         }
     }
 
+    fun updateReaderSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        viewModelScope.launch {
+            settingsPreferences.updateReaderSettings(transform)
+            syncSettingsToCloudIfSignedIn()
+        }
+    }
+
     fun setAutoTrackerSync(enabled: Boolean) {
         viewModelScope.launch {
             settingsPreferences.setAutoTrackerSync(enabled)
@@ -440,7 +414,7 @@ class SettingsViewModel(
     fun buildOAuthUrl(provider: ApiProvider, clientIdOverride: String? = null): String? = when (provider) {
         ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl(clientIdOverride)
         ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl(clientIdOverride)
-        ApiProvider.KITSU -> null
+        ApiProvider.KITSU -> apiProviderManager.settingsManager.buildKitsuPkceAuthUrl(clientIdOverride)
     }
 
     fun connectWithInput(provider: ApiProvider, rawInput: String, onSuccess: () -> Unit = {}) {
@@ -455,23 +429,6 @@ class SettingsViewModel(
                 }
                 .onFailure {
                     _statusBanner.value = it.message ?: "${provider.displayName} connection failed"
-                }
-            _isConnectingTracker.value = false
-        }
-    }
-
-    fun signInKitsu(username: String, password: String, onSuccess: () -> Unit = {}) {
-        viewModelScope.launch {
-            _isConnectingTracker.value = true
-            apiProviderManager.settingsManager.signInKitsu(username, password)
-                .onSuccess {
-                    _statusBanner.value = "Connected Kitsu account (${it.username})"
-                    onSuccess()
-                    syncSettingsToCloudIfSignedIn()
-                    trackerSyncManager.syncBidirectional(pushLocal = true)
-                }
-                .onFailure {
-                    _statusBanner.value = it.message ?: "Kitsu sign-in failed"
                 }
             _isConnectingTracker.value = false
         }

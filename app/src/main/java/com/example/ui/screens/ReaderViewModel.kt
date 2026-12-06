@@ -13,13 +13,17 @@ import com.example.domain.model.MediaKind
 import com.example.domain.model.NovelReaderTheme
 import com.example.domain.model.ReaderContentType
 import com.example.domain.model.ReaderMode
+import com.example.domain.model.ReaderSettings
 import com.example.domain.model.SourceExtension
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -41,6 +45,7 @@ data class ReaderUiState(
     val novelFontSizeSp: Float = 17f,
     val novelSerif: Boolean = true,
     val novelTheme: NovelReaderTheme = NovelReaderTheme.DARK,
+    val readerSettings: ReaderSettings = ReaderSettings(),
     val activeSourceId: String = MultiSourceMangaRepository.SOURCE_MANGADEX,
     val activeSourceName: String = "MangaDex",
     val nativeSources: List<SourceExtension> = emptyList(),
@@ -91,12 +96,38 @@ class ReaderViewModel(
     )
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
+    val readerSettings: StateFlow<ReaderSettings> = settingsPreferences.settingsFlow
+        .map { it.reader }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ReaderSettings())
+
     private var saveProgressJob: Job? = null
     private var hasAppliedInitialScroll = false
 
     init {
+        observeSettings()
         observeAvailableSources()
         initializeReader(targetSourceId = initialSourceId)
+    }
+
+    private fun observeSettings() {
+        viewModelScope.launch {
+            settingsPreferences.settingsFlow.collect { settings ->
+                _uiState.update {
+                    it.copy(
+                        readerSettings = settings.reader,
+                        readerMode = settings.readerMode,
+                        dataSaver = settings.dataSaver,
+                        novelFontSizeSp = settings.novelFontSizeSp,
+                        novelSerif = settings.novelSerif,
+                        novelTheme = settings.novelTheme,
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateReaderSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        viewModelScope.launch { settingsPreferences.updateReaderSettings(transform) }
     }
 
     private fun observeAvailableSources() {

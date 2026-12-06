@@ -121,7 +121,7 @@ class ProviderSettingsManager(
     fun getEffectiveClientId(provider: ApiProvider): String = when (provider) {
         ApiProvider.ANILIST -> getCustomOAuthClientId(ApiProvider.ANILIST).ifBlank { BuildConfig.ANILIST_CLIENT_ID }
         ApiProvider.MAL -> getCustomOAuthClientId(ApiProvider.MAL).ifBlank { BuildConfig.MAL_CLIENT_ID }
-        ApiProvider.KITSU -> ""
+        ApiProvider.KITSU -> getCustomOAuthClientId(ApiProvider.KITSU)
     }
 
     fun hasOAuthClientConfig(provider: ApiProvider): Boolean = getEffectiveClientId(provider).isNotBlank()
@@ -175,6 +175,31 @@ class ProviderSettingsManager(
 
     fun hasAniListOfficialConfig(): Boolean = getEffectiveClientId(ApiProvider.ANILIST).isNotBlank() || !getAccessToken(ApiProvider.ANILIST).isNullOrBlank()
 
+    fun buildKitsuPkceAuthUrl(clientIdOverride: String? = null): String? {
+        val clientId = clientIdOverride?.trim()?.ifBlank { null }
+            ?: getEffectiveClientId(ApiProvider.KITSU)
+        if (clientId.isBlank()) return null
+        val verifier = generatePkceVerifier()
+        val challenge = generatePkceChallenge(verifier, "S256")
+        val state = generateOAuthState()
+        prefs.edit()
+            .putString(pendingVerifierKey(ApiProvider.KITSU), verifier)
+            .putString(pendingStateKey(ApiProvider.KITSU), state)
+            .apply()
+        return Uri.Builder()
+            .scheme("https")
+            .authority("kitsu.io")
+            .appendEncodedPath("api/oauth/authorize")
+            .appendQueryParameter("response_type", "code")
+            .appendQueryParameter("client_id", clientId)
+            .appendQueryParameter("code_challenge", challenge)
+            .appendQueryParameter("code_challenge_method", "S256")
+            .appendQueryParameter("redirect_uri", OAUTH_REDIRECT_URI)
+            .appendQueryParameter("state", state)
+            .build()
+            .toString()
+    }
+
     suspend fun handleOAuthRedirect(uri: Uri): Result<ApiProvider> = withContext(Dispatchers.IO) {
         runCatching {
             val fragment = uri.fragment.orEmpty()
@@ -198,7 +223,7 @@ class ProviderSettingsManager(
             }
             if (rawAccessToken.isNotBlank()) {
                 val returnedState = fragmentParams["state"] ?: uri.getQueryParameter("state")
-                validateOAuthState(ApiProvider.ANILIST, returnedState, strict = false)
+                validateOAuthState(ApiProvider.ANILIST, returnedState, strict = true)
                 val expiresIn = fragmentParams["expires_in"]?.toLongOrNull() ?: 31_536_000L
                 val profile = fetchAniListViewerProfile(rawAccessToken)
                 saveToken(
@@ -215,52 +240,86 @@ class ProviderSettingsManager(
                 return@runCatching ApiProvider.ANILIST
             }
 
-            // MAL PKCE returns ?code=...&state=...
+            // Authorization code redirect (?code=...&state=...) shared by MAL and Kitsu.
             val code = uri.getQueryParameter("code")
-            val state = uri.getQueryParameter("state")
             if (!code.isNullOrBlank()) {
-                validateOAuthState(ApiProvider.MAL, state, strict = true)
-                val verifier = prefs.getString(pendingVerifierKey(ApiProvider.MAL), null)
-                    ?: error("PKCE session expired; please start MAL sign-in again")
-                val clientId = getEffectiveClientId(ApiProvider.MAL)
+                val state = uri.getQueryParameter("state")
+                val provider = when {
+                    pendingStateMatches(ApiProvider.MAL, state) -> ApiProvider.MAL
+                    pendingStateMatches(ApiProvider.KITSU, state) -> ApiProvider.KITSU
+                    else -> error("OAuth session expired; please start sign-in again")
+                }
+                validateOAuthState(provider, state, strict = true)
+                val verifier = prefs.getString(pendingVerifierKey(provider), null)
+                    ?: error("PKCE session expired; please start ${provider.displayName} sign-in again")
+                val clientId = getEffectiveClientId(provider)
                 require(clientId.isNotBlank()) {
-                    "MyAnimeList OAuth is not configured for this build"
+                    "${provider.displayName} OAuth is not configured for this build"
                 }
-                val form = FormBody.Builder()
-                    .add("client_id", clientId)
-                    .add("code", code)
-                    .add("code_verifier", verifier)
-                    .add("grant_type", "authorization_code")
-                    .add("redirect_uri", OAUTH_REDIRECT_URI)
-                    .build()
-                val req = Request.Builder()
-                    .url("https://myanimelist.net/v1/oauth2/token")
-                    .header("Authorization", Credentials.basic(clientId, ""))
-                    .header("Accept", "application/json")
-                    .post(form)
-                    .build()
-                val raw = executeOAuthTokenRequest(req)
-                val tokenRes = decodeTokenResponse(raw, "MyAnimeList token exchange failed")
+                val tokenRes = exchangeAuthorizationCode(provider, clientId, code, verifier)
                 require(tokenRes.access_token.isNotBlank()) {
-                    oauthErrorMessage(raw, "MyAnimeList token exchange failed")
+                    "${provider.displayName} token exchange failed"
                 }
-                val profile = fetchMalViewerProfile(tokenRes.access_token)
+                val profile = when (provider) {
+                    ApiProvider.KITSU -> fetchKitsuViewerProfile(tokenRes.access_token)
+                    else -> fetchMalViewerProfile(tokenRes.access_token)
+                }
+                val displayName = profile?.username ?: when (provider) {
+                    ApiProvider.KITSU -> "Kitsu Member"
+                    else -> "MAL User"
+                }
                 saveToken(
-                    provider = ApiProvider.MAL,
+                    provider = provider,
                     access = tokenRes.access_token,
                     refresh = tokenRes.refresh_token,
                     expiresInSec = tokenRes.expires_in,
-                    username = profile?.username ?: "MAL User",
+                    username = displayName,
                     avatarUrl = profile?.avatarUrl,
                     methodLabel = "OAuth2 PKCE",
                     userId = profile?.userId,
                 )
-                clearPendingOAuth(ApiProvider.MAL)
-                return@runCatching ApiProvider.MAL
+                if (provider == ApiProvider.KITSU) {
+                    prefs.edit().putString("KITSU_username", displayName).apply()
+                }
+                clearPendingOAuth(provider)
+                return@runCatching provider
             }
 
             error("Unrecognized OAuth callback")
         }
+    }
+
+    private fun pendingStateMatches(provider: ApiProvider, returnedState: String?): Boolean {
+        if (returnedState.isNullOrBlank()) return false
+        val expected = prefs.getString(pendingStateKey(provider), null)
+        if (expected.isNullOrBlank()) return false
+        return MessageDigest.isEqual(expected.toByteArray(), returnedState.toByteArray())
+    }
+
+    private fun exchangeAuthorizationCode(
+        provider: ApiProvider,
+        clientId: String,
+        code: String,
+        verifier: String,
+    ): OAuthTokenResponse {
+        val form = FormBody.Builder()
+            .add("grant_type", "authorization_code")
+            .add("client_id", clientId)
+            .add("code", code)
+            .add("code_verifier", verifier)
+            .add("redirect_uri", OAUTH_REDIRECT_URI)
+            .build()
+        val builder = Request.Builder().header("Accept", "application/json")
+        when (provider) {
+            ApiProvider.MAL -> builder
+                .url("https://myanimelist.net/v1/oauth2/token")
+                .header("Authorization", Credentials.basic(clientId, ""))
+            ApiProvider.KITSU -> builder
+                .url("https://kitsu.io/api/oauth/token")
+            ApiProvider.ANILIST -> error("AniList uses the implicit grant")
+        }
+        val raw = executeOAuthTokenRequest(builder.post(form).build())
+        return decodeTokenResponse(raw, "${provider.displayName} token exchange failed")
     }
 
     private fun validateOAuthState(provider: ApiProvider, returnedState: String?, strict: Boolean) {
@@ -420,55 +479,19 @@ class ProviderSettingsManager(
         }.getOrNull()
     }
 
-    suspend fun signInKitsu(usernameOrEmail: String, password: String): Result<ProviderAuthState> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                require(usernameOrEmail.isNotBlank() && password.isNotBlank()) {
-                    "Enter your Kitsu email/username and password"
-                }
-                val body = buildJsonObject {
-                    put("grant_type", JsonPrimitive("password"))
-                    put("username", JsonPrimitive(usernameOrEmail.trim()))
-                    put("password", JsonPrimitive(password))
-                }.toString()
-                val req = Request.Builder()
-                    .url("https://kitsu.io/api/oauth/token")
-                    .post(body.toRequestBody("application/json".toMediaType()))
-                    .header("Accept", "application/json")
-                    .build()
-                val raw = executeOAuthTokenRequest(req)
-                val tokenRes = decodeTokenResponse(raw, "Kitsu authentication failed")
-                require(tokenRes.access_token.isNotBlank()) {
-                    oauthErrorMessage(raw, "Kitsu authentication failed")
-                }
-                val profile = fetchKitsuViewerProfile(tokenRes.access_token)
-                val displayName = profile?.username ?: usernameOrEmail.trim()
-                saveToken(
-                    provider = ApiProvider.KITSU,
-                    access = tokenRes.access_token,
-                    refresh = tokenRes.refresh_token,
-                    expiresInSec = tokenRes.expires_in,
-                    username = displayName,
-                    avatarUrl = profile?.avatarUrl,
-                    methodLabel = "Kitsu Connected",
-                    userId = profile?.userId,
-                )
-                prefs.edit().putString("KITSU_username", displayName).apply()
-                _authStateMap.value[ApiProvider.KITSU]!!
-            }
-        }
-
     suspend fun refreshKitsuTokenIfNeeded(): Boolean = withContext(Dispatchers.IO) {
         val refresh = decrypt(prefs.getString("KITSU_refresh", null)) ?: return@withContext false
+        val clientId = getEffectiveClientId(ApiProvider.KITSU)
         runCatching {
-            val body = buildJsonObject {
-                put("grant_type", JsonPrimitive("refresh_token"))
-                put("refresh_token", JsonPrimitive(refresh))
-            }.toString()
+            val form = FormBody.Builder()
+                .add("grant_type", "refresh_token")
+                .add("refresh_token", refresh)
+                .apply { if (clientId.isNotBlank()) add("client_id", clientId) }
+                .build()
             val req = Request.Builder()
                 .url("https://kitsu.io/api/oauth/token")
-                .post(body.toRequestBody("application/json".toMediaType()))
                 .header("Accept", "application/json")
+                .post(form)
                 .build()
             val raw = executeOAuthTokenRequest(req)
             val res = decodeTokenResponse(raw, "Kitsu session refresh failed")
@@ -480,7 +503,7 @@ class ProviderSettingsManager(
                     expiresInSec = res.expires_in,
                     username = getKitsuUsername().ifBlank { "Kitsu Member" },
                     avatarUrl = getProviderAvatarUrl(ApiProvider.KITSU),
-                    methodLabel = "Kitsu Connected",
+                    methodLabel = "OAuth2 PKCE",
                     userId = getProviderUserId(ApiProvider.KITSU),
                 )
                 true
@@ -590,20 +613,25 @@ class ProviderSettingsManager(
 
     private fun loadInitialAuthStates(): Map<ApiProvider, ProviderAuthState> =
         ApiProvider.entries.associateWith { provider ->
-            val token = getAccessToken(provider)
-            if (!token.isNullOrBlank()) {
+            val hasSession = hasStoredCredentials(provider)
+            if (hasSession) {
                 ProviderAuthState(
                     isAuthenticated = true,
                     username = prefs.getString("${provider.id}_user", "${provider.displayName} User"),
                     avatarUrl = getProviderAvatarUrl(provider),
                     expiresAtMs = prefs.getLong("${provider.id}_expires", 0L),
                     lastSyncMs = getProviderLastSyncMs(provider),
-                    authMethodLabel = "${provider.displayName} Connected",
+                    authMethodLabel = defaultMethodLabel(provider),
                 )
             } else {
                 defaultAuthStateFor(provider)
             }
         }
+
+    private fun defaultMethodLabel(provider: ApiProvider): String = when (provider) {
+        ApiProvider.ANILIST -> "OAuth2 Connected"
+        ApiProvider.MAL, ApiProvider.KITSU -> "OAuth2 PKCE"
+    }
 
     private fun defaultAuthStateFor(provider: ApiProvider): ProviderAuthState = when (provider) {
         ApiProvider.ANILIST -> ProviderAuthState(
@@ -634,6 +662,12 @@ class ProviderSettingsManager(
         val bytes = ByteArray(48)
         SecureRandom().nextBytes(bytes)
         return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    }
+
+    private fun generatePkceChallenge(verifier: String, method: String): String {
+        if (method.equals("plain", ignoreCase = true)) return verifier
+        val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
+        return Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     }
 
     private fun executeOAuthTokenRequest(request: Request): String {

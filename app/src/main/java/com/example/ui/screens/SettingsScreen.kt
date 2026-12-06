@@ -755,9 +755,6 @@ fun SettingsScreen(
             builtInOAuthUrl = { override -> viewModel.buildOAuthUrl(provider, override) },
             isBusy = isConnectingTracker,
             onSaveClientId = { cid -> viewModel.saveCustomClientId(provider, cid) },
-            onConnectKitsuCredentials = { user, pass ->
-                viewModel.signInKitsu(user, pass) { connectDialogProvider = null }
-            },
             onDismiss = { connectDialogProvider = null },
         )
     }
