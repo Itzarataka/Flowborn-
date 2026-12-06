@@ -9,11 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -24,16 +20,17 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,30 +43,28 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -85,11 +80,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -98,7 +90,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -133,66 +124,10 @@ fun ApiProvider.brandAccent(): Color = when (this) {
     ApiProvider.KITSU -> Color(0xFFF75239)
 }
 
-fun ApiProvider.brandSecondary(): Color = when (this) {
-    ApiProvider.ANILIST -> Color(0xFF0B1622)
-    ApiProvider.MAL -> Color(0xFF1A2D63)
-    ApiProvider.KITSU -> Color(0xFF3E2235)
-}
-
 fun ProviderConnectionStatus.statusColor(): Color = when (this) {
     ProviderConnectionStatus.ONLINE -> Mint
     ProviderConnectionStatus.SLOW -> Amber
     ProviderConnectionStatus.OFFLINE -> Coral
-}
-
-@Composable
-fun ProviderLogoMark(
-    provider: ApiProvider,
-    size: Dp = 32.dp,
-    modifier: Modifier = Modifier,
-) {
-    val primary = provider.brandAccent()
-    val secondary = provider.brandSecondary()
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.30f))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(primary.copy(alpha = 0.28f), secondary.copy(alpha = 0.94f))
-                )
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRoundRect(
-                color = primary.copy(alpha = 0.62f),
-                style = Stroke(width = (size.toPx() * 0.05f).coerceAtLeast(1.2f)),
-            )
-        }
-        when (provider) {
-            ApiProvider.ANILIST -> Text(
-                text = "AL",
-                color = primary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = (size.value * 0.38f).sp,
-                letterSpacing = (-0.5).sp,
-            )
-            ApiProvider.MAL -> Text(
-                text = "MAL",
-                color = Color.White,
-                fontWeight = FontWeight.Black,
-                fontSize = (size.value * 0.28f).sp,
-                letterSpacing = (-0.4).sp,
-            )
-            ApiProvider.KITSU -> Text(
-                text = "K",
-                color = primary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = (size.value * 0.42f).sp,
-            )
-        }
-    }
 }
 
 @Composable
@@ -206,19 +141,36 @@ fun ProviderSwitcherToolbarButton(
     val colors = LocalFlowbornColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val reducedMotion = rememberReducedMotionEnabled()
+    val shape = RoundedCornerShape(14.dp)
 
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && !reducedMotion) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f),
+        targetValue = if (isPressed && !reducedMotion) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 520f),
         label = "providerBtnPress",
     )
 
+    val brand = activeProvider.brandAccent()
     val statusColor = (health?.status ?: ProviderConnectionStatus.ONLINE).statusColor()
-    val brandAccent by animateColorAsState(
-        targetValue = activeProvider.brandAccent(),
-        animationSpec = tween(380),
-        label = "providerOrbAccent",
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            isPressed -> colors.inkCard
+            isHovered || isFocused -> colors.inkRaised.copy(alpha = 0.95f)
+            else -> colors.inkRaised.copy(alpha = 0.45f)
+        },
+        animationSpec = tween(160),
+        label = "providerSwitcherContainer",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isFocused -> brand.copy(alpha = 0.60f)
+            isHovered -> brand.copy(alpha = 0.35f)
+            else -> colors.mist.copy(alpha = 0.08f)
+        },
+        animationSpec = tween(160),
+        label = "providerSwitcherBorder",
     )
 
     Box(
@@ -228,7 +180,10 @@ fun ProviderSwitcherToolbarButton(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(CircleShape)
+            .clip(shape)
+            .background(containerColor)
+            .border(1.dp, borderColor, shape)
+            .hoverable(interactionSource = interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -239,28 +194,19 @@ fun ProviderSwitcherToolbarButton(
             .testTag("provider_switcher_button"),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = colors.inkRaised.copy(alpha = 0.85f),
-            border = BorderStroke(1.2.dp, brandAccent.copy(alpha = 0.60f)),
-            modifier = Modifier.size(40.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                AnimatedContent(
-                    targetState = activeProvider,
-                    transitionSpec = {
-                        if (reducedMotion) {
-                            fadeIn(tween(80)) togetherWith fadeOut(tween(80))
-                        } else {
-                            (fadeIn(tween(240)) + scaleIn(initialScale = 0.65f)) togetherWith
-                                (fadeOut(tween(150)) + scaleOut(targetScale = 1.25f))
-                        }
-                    },
-                    label = "providerLogoMorph",
-                ) { prov ->
-                    ProviderLogoMark(provider = prov, size = 30.dp)
+        AnimatedContent(
+            targetState = activeProvider,
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+                } else {
+                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.72f)) togetherWith
+                        (fadeOut(tween(140)) + scaleOut(targetScale = 1.14f))
                 }
-            }
+            },
+            label = "providerLogoMorph",
+        ) { prov ->
+            ProviderLogoMark(provider = prov, size = 28.dp)
         }
 
         if (badgeCount != null && badgeCount > 0) {
@@ -269,7 +215,7 @@ fun ProviderSwitcherToolbarButton(
                 color = Coral,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(1.dp),
+                    .padding(3.dp),
             ) {
                 Text(
                     text = if (badgeCount > 99) "99+" else badgeCount.toString(),
@@ -286,7 +232,7 @@ fun ProviderSwitcherToolbarButton(
                 modifier = Modifier
                     .size(10.dp)
                     .align(Alignment.BottomEnd)
-                    .padding(1.dp)
+                    .padding(2.dp)
                     .clip(CircleShape)
                     .background(colors.ink)
                     .padding(1.5.dp)
@@ -425,35 +371,56 @@ private fun ProviderSelectionCard(
     val colors = LocalFlowbornColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val reducedMotion = rememberReducedMotionEnabled()
+    val shape = RoundedCornerShape(14.dp)
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reducedMotion) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
+        targetValue = if (isPressed && !reducedMotion) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = 560f),
         label = "cardPress",
     )
 
     val brandColor = provider.brandAccent()
     val status = health?.status ?: ProviderConnectionStatus.ONLINE
-    val statusColor = status.statusColor()
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> brandColor.copy(alpha = 0.07f)
+            isHovered || isFocused || isPressed -> colors.inkCard
+            else -> colors.inkCard.copy(alpha = 0.55f)
+        },
+        animationSpec = tween(160),
+        label = "providerCardContainer",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> brandColor.copy(alpha = 0.70f)
+            isFocused -> colors.mist.copy(alpha = 0.22f)
+            isHovered -> colors.mist.copy(alpha = 0.16f)
+            else -> colors.mist.copy(alpha = 0.08f)
+        },
+        animationSpec = tween(160),
+        label = "providerCardBorder",
+    )
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (isSelected) brandColor.copy(alpha = 0.12f) else colors.inkCard.copy(alpha = 0.65f),
-        border = BorderStroke(
-            width = if (isSelected) 1.25.dp else 0.75.dp,
-            color = if (isSelected) brandColor else colors.mist.copy(alpha = 0.08f),
-        ),
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(if (isSelected) 1.dp else 0.75.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(18.dp))
+            .clip(shape)
+            .hoverable(interactionSource = interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
+                onClickLabel = "Use ${provider.displayName} as catalog source",
                 onClick = onClick,
             )
             .testTag("provider_option_${provider.id}"),
@@ -461,15 +428,15 @@ private fun ProviderSelectionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ProviderLogoMark(provider = provider, size = 40.dp)
+            ProviderLogoMark(provider = provider, size = 36.dp)
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -477,35 +444,13 @@ private fun ProviderSelectionCard(
                 ) {
                     Text(
                         text = provider.displayName,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = colors.mist,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = statusColor.copy(alpha = 0.14f),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(statusColor),
-                            )
-                            Text(
-                                text = buildString {
-                                    append(status.label)
-                                    health?.latencyMs?.let { append(" ${it}ms") }
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = statusColor,
-                            )
-                        }
-                    }
+                    ProviderStatusBadge(status = status, latencyMs = health?.latencyMs)
                 }
                 Text(
                     text = provider.description,
@@ -518,19 +463,46 @@ private fun ProviderSelectionCard(
 
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
+                    imageVector = Icons.Rounded.Check,
                     contentDescription = "Active provider",
                     tint = brandColor,
-                    modifier = Modifier.size(22.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.SwapHoriz,
-                    contentDescription = "Switch to ${provider.displayName}",
-                    tint = colors.mistDim,
                     modifier = Modifier.size(20.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ProviderStatusBadge(
+    status: ProviderConnectionStatus,
+    latencyMs: Long?,
+) {
+    val statusColor = status.statusColor()
+    Surface(
+        shape = RoundedCornerShape(5.dp),
+        color = statusColor.copy(alpha = 0.12f),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(statusColor),
+            )
+            Text(
+                text = buildString {
+                    append(status.label)
+                    latencyMs?.let { append(" ${it}ms") }
+                },
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = statusColor,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -715,26 +687,16 @@ fun ProviderSwitchOverlay(
         val targetColor = connecting.toProvider.brandAccent()
 
         val oldScale = remember(connecting.toProvider) { Animatable(1f) }
-        val newSlideX = remember(connecting.toProvider) { Animatable(if (reducedMotion) 0f else 64f) }
-        val newScale = remember(connecting.toProvider) { Animatable(if (reducedMotion) 1f else 0.68f) }
-        val shockwaveProgress = remember(connecting.toProvider) { Animatable(0f) }
+        val newSlideX = remember(connecting.toProvider) { Animatable(if (reducedMotion) 0f else 52f) }
+        val newScale = remember(connecting.toProvider) { Animatable(if (reducedMotion) 1f else 0.72f) }
 
         LaunchedEffect(connecting.toProvider, reducedMotion) {
             if (!reducedMotion) {
-                shockwaveProgress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
                 oldScale.animateTo(0.60f, tween(180, easing = FastOutSlowInEasing))
                 newSlideX.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 360f))
                 newScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 360f))
             }
         }
-
-        val pulseTransition = rememberInfiniteTransition(label = "connectPulse")
-        val haloAlpha by pulseTransition.animateFloat(
-            initialValue = 0.16f,
-            targetValue = 0.36f,
-            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-            label = "haloAlpha",
-        )
 
         Box(
             modifier = Modifier
@@ -758,28 +720,9 @@ fun ProviderSwitchOverlay(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Box(
-                        modifier = Modifier.size(98.dp),
+                        modifier = Modifier.size(80.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        targetColor.copy(alpha = if (reducedMotion) 0.22f else haloAlpha),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(size.width / 2f, size.height / 2f),
-                                    radius = size.minDimension / 2f,
-                                ),
-                            )
-                            if (!reducedMotion && shockwaveProgress.value < 1f) {
-                                drawCircle(
-                                    color = targetColor.copy(alpha = (1f - shockwaveProgress.value) * 0.7f),
-                                    radius = (size.minDimension / 2f) * shockwaveProgress.value,
-                                    style = Stroke(width = 3.dp.toPx()),
-                                )
-                            }
-                        }
                         if (!reducedMotion && oldScale.value > 0.72f) {
                             ProviderLogoMark(
                                 provider = connecting.fromProvider,
@@ -793,7 +736,7 @@ fun ProviderSwitchOverlay(
                         }
                         ProviderLogoMark(
                             provider = connecting.toProvider,
-                            size = 56.dp,
+                            size = 60.dp,
                             modifier = Modifier.graphicsLayer {
                                 translationX = newSlideX.value
                                 scaleX = newScale.value
