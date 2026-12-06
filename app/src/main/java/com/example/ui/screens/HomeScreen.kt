@@ -37,17 +37,18 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -75,20 +76,18 @@ import com.example.domain.model.MediaKind
 import com.example.domain.model.ProviderHealthInfo
 import com.example.ui.components.AnimatedFlowbornLogo
 import com.example.ui.components.CategoryBannerCard
-import com.example.ui.components.CircularSpotlightRingItem
 import com.example.ui.components.EmptyOrRetryCard
 import com.example.ui.components.HomeLoadingSkeleton
 import com.example.ui.components.KindBadge
 import com.example.ui.components.MangaPosterCard
 import com.example.ui.components.ProviderSwitcherToolbarButton
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.SpotlightCoverItem
 import com.example.ui.components.brandAccent
 import com.example.ui.components.statusDotColor
-import com.example.ui.theme.Amber
-import com.example.ui.theme.Coral
 import com.example.ui.theme.LocalFlowbornColors
-import com.example.ui.theme.Sky
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -163,13 +162,11 @@ fun HomeScreen(
 
         Column(modifier = Modifier.fillMaxSize()) {
             HomeTopHeader(
-                isRefreshing = state.isRefreshing,
                 activeProvider = state.activeProvider,
                 activeHealth = state.activeHealth,
                 providerAccent = providerAccent,
                 savedCount = state.savedCount,
                 onSearchClick = { onOpenDiscover(MediaKind.ALL, true) },
-                onRefresh = viewModel::refresh,
                 onOpenProviderSwitcher = onOpenProviderSwitcher,
             )
 
@@ -192,6 +189,11 @@ fun HomeScreen(
                         onAction = viewModel::refresh,
                     )
                 } else {
+                    PullToRefreshBox(
+                        isRefreshing = state.isRefreshing,
+                        onRefresh = viewModel::refresh,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -204,7 +206,7 @@ fun HomeScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = colors.inkRaised.copy(alpha = 0.85f),
-                                    border = BorderStroke(0.75.dp, Coral.copy(alpha = 0.45f)),
+                                    border = BorderStroke(0.75.dp, colors.coral.copy(alpha = 0.45f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp),
@@ -256,7 +258,7 @@ fun HomeScreen(
                                     eyebrow = "Prose",
                                     imageUrl = state.feed.lightNovels.firstOrNull()?.bestBanner
                                         ?: state.feed.lightNovels.firstOrNull()?.bestCover,
-                                    accentColor = Coral,
+                                    accentColor = colors.coral,
                                     onClick = { onOpenDiscover(MediaKind.LIGHT_NOVEL, false) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -287,9 +289,9 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     ) {
                                         items(state.spotlightCollections, key = { it.id }) { media ->
-                                            CircularSpotlightRingItem(
+                                            SpotlightCoverItem(
                                                 title = media.displayTitle,
-                                                imageUrl = media.bestThumbCover,
+                                                imageUrl = media.bestCover,
                                                 accentColor = providerAccent,
                                                 onClick = { onOpenDetails(media.id, media.provider, media.originalId) },
                                             )
@@ -333,7 +335,7 @@ fun HomeScreen(
                                     MediaRailSection(
                                         title = "Hot Manhwa",
                                         eyebrow = "Vertical Scroll",
-                                        accent = Sky,
+                                        accent = colors.sky,
                                         items = state.feed.manhwa,
                                         actionLabel = "All Manhwa",
                                         onAction = { onOpenDiscover(MediaKind.MANHWA, false) },
@@ -349,7 +351,7 @@ fun HomeScreen(
                                     MediaRailSection(
                                         title = "Popular Light Novels",
                                         eyebrow = "In-App Prose Reader",
-                                        accent = Coral,
+                                        accent = colors.coral,
                                         items = state.feed.lightNovels,
                                         actionLabel = "All Novels",
                                         onAction = { onOpenDiscover(MediaKind.LIGHT_NOVEL, false) },
@@ -364,7 +366,7 @@ fun HomeScreen(
                                 MediaRailSection(
                                     title = "Highest Rated",
                                     eyebrow = "Critics & Readers",
-                                    accent = Amber,
+                                    accent = colors.amber,
                                     items = state.filteredTopRated,
                                     actionLabel = "Top Charts",
                                     onAction = { onOpenDiscover(state.selectedKind, false) },
@@ -387,6 +389,7 @@ fun HomeScreen(
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -395,13 +398,11 @@ fun HomeScreen(
 
 @Composable
 private fun HomeTopHeader(
-    isRefreshing: Boolean,
     activeProvider: ApiProvider,
     activeHealth: ProviderHealthInfo?,
     providerAccent: Color,
     savedCount: Int,
     onSearchClick: () -> Unit,
-    onRefresh: () -> Unit,
     onOpenProviderSwitcher: () -> Unit,
 ) {
     val colors = LocalFlowbornColors.current
@@ -414,7 +415,6 @@ private fun HomeTopHeader(
     ) {
         AnimatedFlowbornLogo(
             accentColor = providerAccent,
-            subtitle = "${activeProvider.displayName} • ${stringResource(R.string.tagline)}",
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 8.dp),
@@ -441,19 +441,6 @@ private fun HomeTopHeader(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-            IconButton(
-                onClick = onRefresh,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("home_refresh_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Refresh catalog",
-                    tint = if (isRefreshing) providerAccent else colors.mistMuted,
-                    modifier = Modifier.size(21.dp),
-                )
             }
             ProviderSwitcherToolbarButton(
                 activeProvider = activeProvider,
@@ -551,7 +538,7 @@ private fun HeroSpotlightCarousel(
                                     Icon(
                                         imageVector = Icons.Rounded.Star,
                                         contentDescription = null,
-                                        tint = Amber,
+                                        tint = colors.amber,
                                         modifier = Modifier.size(10.dp),
                                     )
                                     Text(

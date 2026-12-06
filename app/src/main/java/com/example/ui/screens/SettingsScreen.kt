@@ -73,7 +73,6 @@ import com.example.ui.components.brandAccent
 import com.example.ui.components.statusColor
 import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.LocalFlowbornColors
-import com.example.ui.theme.Mint
 import com.example.ui.theme.ThemeMode
 import java.text.DateFormat
 import java.util.Date
@@ -267,7 +266,7 @@ fun SettingsScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.CheckCircle,
                                             contentDescription = "Connected",
-                                            tint = Mint,
+                                            tint = colors.success,
                                             modifier = Modifier.size(15.dp),
                                         )
                                     }
@@ -279,7 +278,7 @@ fun SettingsScreen(
                                         "Not connected — tap Connect to sync"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (isConnected) Mint else colors.mistMuted,
+                                    color = if (isConnected) colors.success else colors.mistMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -342,7 +341,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.CloudDone,
                                 contentDescription = "Cloud sync active",
-                                tint = Mint,
+                                tint = colors.success,
                                 modifier = Modifier.size(28.dp),
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -724,9 +723,6 @@ fun SettingsScreen(
             onSaveClientId = { cid -> viewModel.saveCustomClientId(provider, cid) },
             onConnectKitsuCredentials = { user, pass ->
                 viewModel.signInKitsu(user, pass) { connectDialogProvider = null }
-            },
-            onConnectTokenOrUrl = { raw ->
-                viewModel.connectWithInput(provider, raw) { connectDialogProvider = null }
             },
             onDismiss = { connectDialogProvider = null },
         )

@@ -120,7 +120,7 @@ class TrackerSyncManager(
     }
 
     fun connectedProviders(): List<ApiProvider> =
-        ApiProvider.entries.filter { !settingsManager.getAccessToken(it).isNullOrBlank() }
+        ApiProvider.entries.filter { settingsManager.hasStoredCredentials(it) }
 
     /**
      * Automatically pushes a local library/chapter progress update to all connected trackers
@@ -478,7 +478,7 @@ class TrackerSyncManager(
     // -------------------------------------------------------------------------
 
     private suspend fun pullMalLibrary(): List<RemoteTrackedEntry> {
-        val token = settingsManager.getAccessToken(ApiProvider.MAL) ?: return emptyList()
+        val token = settingsManager.ensureValidToken(ApiProvider.MAL) ?: return emptyList()
         val req = Request.Builder()
             .url(
                 "https://api.myanimelist.net/v2/users/@me/mangalist" +
@@ -494,7 +494,7 @@ class TrackerSyncManager(
     }
 
     private suspend fun pushMalEntry(malId: Int, status: ReadingStatus, progress: Int): Boolean {
-        val token = settingsManager.getAccessToken(ApiProvider.MAL) ?: return false
+        val token = settingsManager.ensureValidToken(ApiProvider.MAL) ?: return false
         val body = FormBody.Builder()
             .add("status", toMalStatus(status))
             .add("num_chapters_read", progress.coerceAtLeast(0).toString())
@@ -582,7 +582,7 @@ class TrackerSyncManager(
     }
 
     private suspend fun pushKitsuEntry(kitsuMediaId: String, status: ReadingStatus, progress: Int): Boolean {
-        val token = settingsManager.getAccessToken(ApiProvider.KITSU) ?: return false
+        val token = settingsManager.ensureValidToken(ApiProvider.KITSU) ?: return false
         val uid = ensureKitsuUserId(token)
         val existingEntryId = kitsuEntryIdCache[kitsuMediaId] ?: findKitsuLibraryEntryId(token, uid, kitsuMediaId)
         val mediaType = "application/vnd.api+json".toMediaType()

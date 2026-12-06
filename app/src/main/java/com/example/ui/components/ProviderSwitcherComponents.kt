@@ -55,7 +55,6 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -547,7 +546,6 @@ fun ConnectTrackerDialog(
     isBusy: Boolean,
     onSaveClientId: (String) -> Unit,
     onConnectKitsuCredentials: (String, String) -> Unit,
-    onConnectTokenOrUrl: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalFlowbornColors.current
@@ -556,7 +554,6 @@ fun ConnectTrackerDialog(
 
     var kitsuUser by remember { mutableStateOf("") }
     var kitsuPass by remember { mutableStateOf("") }
-    var tokenInput by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -649,7 +646,7 @@ fun ConnectTrackerDialog(
                 } else {
                     val authUrl = builtInOAuthUrl(null)
                     Text(
-                        text = "Connect your ${provider.displayName} account to sync reading progress.",
+                        text = "Sign in securely with ${provider.displayName} to sync your reading list and chapter progress.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.mistMuted,
                     )
@@ -667,7 +664,7 @@ fun ConnectTrackerDialog(
                             Text("Continue with ${provider.displayName}", fontWeight = FontWeight.Bold)
                         }
                         Text(
-                            text = "After authorizing, you'll return to Flowborn automatically. If not, paste the redirect URL below.",
+                            text = "You'll return to Flowborn automatically after authorizing.",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.mistMuted,
                         )
@@ -678,41 +675,14 @@ fun ConnectTrackerDialog(
                             border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.08f)),
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Connect with token", style = MaterialTheme.typography.titleSmall, color = colors.mist)
+                                Text("Sign-in unavailable", style = MaterialTheme.typography.titleSmall, color = colors.mist)
                                 Text(
-                                    text = "Paste your ${provider.displayName} access token or redirect URL to connect.",
+                                    text = "${provider.displayName} sign-in is not configured for this build.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.mistMuted,
                                 )
                             }
                         }
-                    }
-
-                    OutlinedTextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
-                        label = { Text("Paste token or redirect URL") },
-                        leadingIcon = { Icon(Icons.Rounded.Key, null, tint = accent) },
-                        maxLines = 3,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accent,
-                            focusedLabelColor = accent,
-                        ),
-                        modifier = Modifier.fillMaxWidth().testTag("tracker_token_input"),
-                    )
-
-                    Button(
-                        onClick = { onConnectTokenOrUrl(tokenInput) },
-                        enabled = !isBusy && tokenInput.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("tracker_verify_token_button"),
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text("Connect ${provider.displayName}", fontWeight = FontWeight.Bold)
                     }
                 }
             }

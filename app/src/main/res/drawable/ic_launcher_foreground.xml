@@ -1,8 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_flowborn_mark_1796536521258"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M33.84,30.96 H75.6 M33.84,30.96 V79.92"
+        android:strokeColor="#E6EEF6"
+        android:strokeWidth="8.64"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+
+    <path
+        android:pathData="M35.28,54 C41,48.24 47,48.24 52.6,54 C58.2,59.76 64.2,59.76 70,54 C73,51 76.5,50.5 79.92,54"
+        android:strokeColor="#7FD8FF"
+        android:strokeWidth="7.92"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+
+    <path
+        android:pathData="M35.28,72.72 C40,68.4 45,68.4 49.8,72.72 C54.6,77.04 59.6,77.04 64.5,72.72 C67.5,70.3 69.5,70.2 71.28,72.72"
+        android:strokeColor="#FF7A5C"
+        android:strokeWidth="6.48"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+</vector>

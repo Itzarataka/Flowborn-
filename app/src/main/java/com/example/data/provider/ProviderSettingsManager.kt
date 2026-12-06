@@ -74,6 +74,11 @@ class ProviderSettingsManager(
         return decrypt(prefs.getString("${provider.id}_access", null))
     }
 
+    fun hasStoredCredentials(provider: ApiProvider): Boolean {
+        if (!getAccessToken(provider).isNullOrBlank()) return true
+        return !decrypt(prefs.getString("${provider.id}_refresh", null)).isNullOrBlank()
+    }
+
     fun getProviderUserId(provider: ApiProvider): String? =
         prefs.getString("${provider.id}_user_id", null)?.takeIf { it.isNotBlank() }
 
@@ -110,7 +115,17 @@ class ProviderSettingsManager(
         val clientId = clientIdOverride?.trim()?.ifBlank { null }
             ?: getEffectiveClientId(ApiProvider.ANILIST)
         if (clientId.isBlank()) return null
-        return "https://anilist.co/api/v2/oauth/authorize?client_id=$clientId&response_type=token"
+        val state = generateOAuthState()
+        prefs.edit().putString(pendingStateKey(ApiProvider.ANILIST), state).apply()
+        return Uri.Builder()
+            .scheme("https")
+            .authority("anilist.co")
+            .appendEncodedPath("api/v2/oauth/authorize")
+            .appendQueryParameter("client_id", clientId)
+            .appendQueryParameter("response_type", "token")
+            .appendQueryParameter("state", state)
+            .build()
+            .toString()
     }
 
     fun buildMalPkceAuthUrl(clientIdOverride: String? = null): String? {
@@ -118,17 +133,22 @@ class ProviderSettingsManager(
             ?: getEffectiveClientId(ApiProvider.MAL)
         if (clientId.isBlank()) return null
         val verifier = generatePkceVerifier()
-        prefs.edit().putString("MAL_pending_verifier", verifier).apply()
+        val challenge = pkceChallengeS256(verifier)
+        val state = generateOAuthState()
+        prefs.edit()
+            .putString(pendingVerifierKey(ApiProvider.MAL), verifier)
+            .putString(pendingStateKey(ApiProvider.MAL), state)
+            .apply()
         return Uri.Builder()
             .scheme("https")
             .authority("myanimelist.net")
             .appendEncodedPath("v1/oauth2/authorize")
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("client_id", clientId)
-            .appendQueryParameter("code_challenge", verifier)
-            .appendQueryParameter("code_challenge_method", "plain")
+            .appendQueryParameter("code_challenge", challenge)
+            .appendQueryParameter("code_challenge_method", "S256")
             .appendQueryParameter("redirect_uri", OAUTH_REDIRECT_URI)
-            .appendQueryParameter("state", "mal_flowborn")
+            .appendQueryParameter("state", state)
             .build()
             .toString()
     }
@@ -138,20 +158,28 @@ class ProviderSettingsManager(
     suspend fun handleOAuthRedirect(uri: Uri): Result<ApiProvider> = withContext(Dispatchers.IO) {
         runCatching {
             val fragment = uri.fragment.orEmpty()
+            val fragmentParams = fragment.split('&').associate { pair ->
+                val idx = pair.indexOf('=')
+                if (idx > 0) pair.substring(0, idx) to Uri.decode(pair.substring(idx + 1)) else pair to ""
+            }
+            val providerError = uri.getQueryParameter("error")
+                ?: fragmentParams["error"]
+            if (!providerError.isNullOrBlank()) {
+                val description = uri.getQueryParameter("error_description")
+                    ?: fragmentParams["error_description"]
+                error("Authentication cancelled (${providerError}${description?.let { ": $it" }.orEmpty()})")
+            }
+
             // AniList implicit grant returns #access_token=...
             val rawAccessToken = if (fragment.contains("access_token=")) {
-                fragment.split('&').associate { pair ->
-                    val idx = pair.indexOf('=')
-                    if (idx > 0) pair.substring(0, idx) to Uri.decode(pair.substring(idx + 1)) else pair to ""
-                }["access_token"].orEmpty()
+                fragmentParams["access_token"].orEmpty()
             } else {
                 uri.getQueryParameter("access_token").orEmpty()
             }
             if (rawAccessToken.isNotBlank()) {
-                val expiresIn = fragment.split('&').associate { pair ->
-                    val idx = pair.indexOf('=')
-                    if (idx > 0) pair.substring(0, idx) to Uri.decode(pair.substring(idx + 1)) else pair to ""
-                }["expires_in"]?.toLongOrNull() ?: 31_536_000L
+                val returnedState = fragmentParams["state"] ?: uri.getQueryParameter("state")
+                validateOAuthState(ApiProvider.ANILIST, returnedState, strict = false)
+                val expiresIn = fragmentParams["expires_in"]?.toLongOrNull() ?: 31_536_000L
                 val profile = fetchAniListViewerProfile(rawAccessToken)
                 saveToken(
                     provider = ApiProvider.ANILIST,
@@ -162,17 +190,21 @@ class ProviderSettingsManager(
                     methodLabel = "OAuth2 Connected",
                     userId = profile?.first,
                 )
+                clearPendingOAuth(ApiProvider.ANILIST)
                 return@runCatching ApiProvider.ANILIST
             }
 
-            // MAL PKCE returns ?code=...&state=mal_flowborn
+            // MAL PKCE returns ?code=...&state=...
             val code = uri.getQueryParameter("code")
             val state = uri.getQueryParameter("state")
-            if (!code.isNullOrBlank() && (state == "mal_flowborn" || state.isNullOrBlank())) {
-                val verifier = prefs.getString("MAL_pending_verifier", null)
+            if (!code.isNullOrBlank()) {
+                validateOAuthState(ApiProvider.MAL, state, strict = true)
+                val verifier = prefs.getString(pendingVerifierKey(ApiProvider.MAL), null)
                     ?: error("PKCE session expired; please start MAL sign-in again")
                 val clientId = getEffectiveClientId(ApiProvider.MAL)
-                require(clientId.isNotBlank()) { "Enter your MAL Client ID first" }
+                require(clientId.isNotBlank()) {
+                    "MyAnimeList OAuth is not configured for this build"
+                }
                 val form = FormBody.Builder()
                     .add("client_id", clientId)
                     .add("code", code)
@@ -197,11 +229,31 @@ class ProviderSettingsManager(
                     methodLabel = "OAuth2 PKCE",
                     userId = profile?.first,
                 )
+                clearPendingOAuth(ApiProvider.MAL)
                 return@runCatching ApiProvider.MAL
             }
 
             error("Unrecognized OAuth callback")
         }
+    }
+
+    private fun validateOAuthState(provider: ApiProvider, returnedState: String?, strict: Boolean) {
+        if (!strict && returnedState.isNullOrBlank()) return
+        val expected = prefs.getString(pendingStateKey(provider), null)
+        if (expected.isNullOrBlank()) {
+            if (strict) error("OAuth session expired; please start sign-in again")
+            return
+        }
+        val matches = returnedState != null &&
+            MessageDigest.isEqual(expected.toByteArray(), returnedState.toByteArray())
+        if (!matches) error("OAuth state mismatch; sign-in was rejected for your security")
+    }
+
+    private fun clearPendingOAuth(provider: ApiProvider) {
+        prefs.edit()
+            .remove(pendingStateKey(provider))
+            .remove(pendingVerifierKey(provider))
+            .apply()
     }
 
     /**
@@ -393,6 +445,50 @@ class ProviderSettingsManager(
         }.getOrDefault(false)
     }
 
+    suspend fun refreshMalTokenIfNeeded(): Boolean = withContext(Dispatchers.IO) {
+        val refresh = decrypt(prefs.getString("MAL_refresh", null)) ?: return@withContext false
+        runCatching {
+            val clientId = getEffectiveClientId(ApiProvider.MAL)
+            if (clientId.isBlank()) return@runCatching false
+            val form = FormBody.Builder()
+                .add("grant_type", "refresh_token")
+                .add("refresh_token", refresh)
+                .add("client_id", clientId)
+                .build()
+            val req = Request.Builder()
+                .url("https://myanimelist.net/v1/oauth2/token")
+                .post(form)
+                .build()
+            val (raw, _) = ProviderHttpHelper.executeProviderRequest(httpClient, req, maxRetries = 0)
+            val res = json.decodeFromString<OAuthTokenResponse>(raw)
+            if (res.access_token.isNotBlank()) {
+                saveToken(
+                    provider = ApiProvider.MAL,
+                    access = res.access_token,
+                    refresh = res.refresh_token ?: refresh,
+                    expiresInSec = res.expires_in,
+                    username = prefs.getString("MAL_user", null).orEmpty().ifBlank { "MAL User" },
+                    methodLabel = "OAuth2 PKCE",
+                    userId = getProviderUserId(ApiProvider.MAL),
+                )
+                true
+            } else false
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Returns a usable access token for [provider], refreshing it first when a refresh token is available.
+     */
+    suspend fun ensureValidToken(provider: ApiProvider): String? {
+        getAccessToken(provider)?.let { return it }
+        val refreshed = when (provider) {
+            ApiProvider.MAL -> refreshMalTokenIfNeeded()
+            ApiProvider.KITSU -> refreshKitsuTokenIfNeeded()
+            ApiProvider.ANILIST -> false
+        }
+        return if (refreshed) getAccessToken(provider) else null
+    }
+
     fun disconnectProviderAuth(provider: ApiProvider) {
         prefs.edit()
             .remove("${provider.id}_access")
@@ -400,6 +496,8 @@ class ProviderSettingsManager(
             .remove("${provider.id}_expires")
             .remove("${provider.id}_user")
             .remove("${provider.id}_user_id")
+            .remove(pendingStateKey(provider))
+            .remove(pendingVerifierKey(provider))
             .apply()
         if (provider == ApiProvider.KITSU) {
             prefs.edit().remove("KITSU_username").apply()
@@ -467,12 +565,26 @@ class ProviderSettingsManager(
         )
     }
 
+    private fun pendingStateKey(provider: ApiProvider): String = "${provider.id}_pending_state"
+
+    private fun pendingVerifierKey(provider: ApiProvider): String = "${provider.id}_pending_verifier"
+
+    private fun generateOAuthState(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    }
+
     private fun generatePkceVerifier(): String {
         val bytes = ByteArray(48)
         SecureRandom().nextBytes(bytes)
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    }
+
+    private fun pkceChallengeS256(verifier: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(verifier.toByteArray(Charsets.US_ASCII))
         return Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-            .take(64)
     }
 
     private fun getOrCreateKey(): SecretKey? = runCatching {

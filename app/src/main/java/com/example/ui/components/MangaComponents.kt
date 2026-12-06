@@ -66,7 +66,6 @@ import com.example.domain.model.MediaKind
 import com.example.ui.theme.Amber
 import com.example.ui.theme.Coral
 import com.example.ui.theme.LocalFlowbornColors
-import com.example.ui.theme.Mint
 import com.example.ui.theme.Sky
 import kotlin.math.PI
 import kotlin.math.sin
@@ -76,10 +75,10 @@ fun kindAccentColor(kind: MediaKind): Color {
     val colors = LocalFlowbornColors.current
     return when (kind) {
         MediaKind.MANGA -> colors.accent
-        MediaKind.MANHWA -> Sky
-        MediaKind.MANHUA -> Amber
-        MediaKind.LIGHT_NOVEL -> Coral
-        MediaKind.ALL -> Mint
+        MediaKind.MANHWA -> colors.sky
+        MediaKind.MANHUA -> colors.amber
+        MediaKind.LIGHT_NOVEL -> colors.coral
+        MediaKind.ALL -> colors.accent
     }
 }
 
@@ -96,10 +95,11 @@ fun KindBadge(
     kind: MediaKind,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LocalFlowbornColors.current
     val accent = kindAccentColor(kind)
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = Color(0xBD07090D),
+        color = colors.ink.copy(alpha = 0.78f),
         border = BorderStroke(0.75.dp, accent.copy(alpha = 0.45f)),
         modifier = modifier,
     ) {
@@ -121,7 +121,7 @@ fun KindBadge(
 @Composable
 fun AnimatedFlowbornLogo(
     accentColor: Color,
-    subtitle: String,
+    subtitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalFlowbornColors.current
@@ -209,7 +209,7 @@ fun AnimatedFlowbornLogo(
                 }
                 drawPath(
                     path = wave1,
-                    brush = Brush.horizontalGradient(listOf(animatedAccent, Sky)),
+                    brush = Brush.horizontalGradient(listOf(animatedAccent, colors.sky)),
                     style = Stroke(width = w * 0.11f, cap = StrokeCap.Round),
                 )
                 drawPath(
@@ -230,13 +230,15 @@ fun AnimatedFlowbornLogo(
                 ),
                 maxLines = 1,
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.mistMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.mistMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -507,10 +509,10 @@ fun CategoryBannerCard(
 }
 
 /**
- * Refined circular spotlight avatar with dual-tone hairline arc ring.
+ * Rectangular spotlight cover card: portrait artwork with editorial title below.
  */
 @Composable
-fun CircularSpotlightRingItem(
+fun SpotlightCoverItem(
     title: String,
     imageUrl: String,
     accentColor: Color,
@@ -520,47 +522,46 @@ fun CircularSpotlightRingItem(
     val colors = LocalFlowbornColors.current
     Column(
         modifier = modifier
-            .width(76.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .width(122.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .testTag("spotlight_item"),
     ) {
-        Box(
-            modifier = Modifier.size(64.dp),
-            contentAlignment = Alignment.Center,
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = colors.inkCard,
+            border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.32f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.68f),
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidth = 2.dp.toPx()
-                val brush = Brush.sweepGradient(listOf(accentColor, Sky, accentColor))
-                repeat(3) { idx ->
-                    drawArc(
-                        brush = brush,
-                        startAngle = idx * 120f + 12f,
-                        sweepAngle = 92f,
-                        useCenter = false,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                }
+            Box(modifier = Modifier.fillMaxSize()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                            )
+                        ),
+                )
             }
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(colors.inkCard),
-            )
         }
+        Spacer(modifier = Modifier.height(7.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.mistMuted,
-            maxLines = 1,
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.mist,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
         )
     }
 }

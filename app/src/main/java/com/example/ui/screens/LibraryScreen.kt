@@ -444,11 +444,6 @@ fun LibraryScreen(
                     if (ok) connectDialogProvider = null
                 }
             },
-            onConnectTokenOrUrl = { raw ->
-                viewModel.connectWithInput(provider, raw) { ok ->
-                    if (ok) connectDialogProvider = null
-                }
-            },
             onDismiss = { connectDialogProvider = null },
         )
     }

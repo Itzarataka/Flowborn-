@@ -21,6 +21,9 @@ val Coral = Color(0xFFFB7185)
 val Amber = Color(0xFFFBBF24)
 val Sky = Color(0xFF60A5FA)
 
+val SuccessDark = Color(0xFF4ADE80)
+val SuccessLight = Color(0xFF138A52)
+
 // AMOLED Pure Black surface variants
 val AmoledBlack = Color(0xFF000000)
 val AmoledRaised = Color(0xFF090C11)

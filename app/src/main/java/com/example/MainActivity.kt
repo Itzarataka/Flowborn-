@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -117,17 +118,12 @@ import com.example.ui.screens.ReaderViewModel
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SettingsViewModel
 import com.example.ui.theme.FlowbornTheme
-import com.example.ui.theme.Ink
 import com.example.ui.theme.LocalFlowbornColors
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Ink.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(Ink.toArgb()),
-        )
 
         val container = (application as FlowbornApp).container
         handleOAuthIntent(intent, container)
@@ -141,8 +137,26 @@ class MainActivity : ComponentActivity() {
                 accentPreset = settings.accentPreset,
                 useDynamicColor = settings.useDynamicColor,
             ) {
+                SystemBarColors()
                 FlowbornRootScaffold(container = container)
             }
+        }
+    }
+
+    @Composable
+    private fun SystemBarColors() {
+        val colors = LocalFlowbornColors.current
+        val activity = LocalContext.current as? ComponentActivity ?: return
+        LaunchedEffect(colors.isLight, colors.ink) {
+            val style = SystemBarStyle.auto(
+                lightScrim = Color.Transparent.toArgb(),
+                darkScrim = colors.ink.toArgb(),
+                detectDarkMode = { !colors.isLight },
+            )
+            activity.enableEdgeToEdge(
+                statusBarStyle = style,
+                navigationBarStyle = style,
+            )
         }
     }
 

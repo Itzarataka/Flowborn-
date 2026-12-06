@@ -33,6 +33,7 @@ data class FlowbornColors(
     val coral: Color = Coral,
     val amber: Color = Amber,
     val sky: Color = Sky,
+    val success: Color = SuccessDark,
     val isLight: Boolean = false,
 )
 
@@ -54,27 +55,32 @@ fun FlowbornTheme(
 ) {
     val context = LocalContext.current
     val isLight = themeMode == ThemeMode.LIGHT
+    val dynamicScheme = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (isLight) dynamicLightColorScheme(context) else dynamicDarkColorScheme(context)
+    } else {
+        null
+    }
 
-    val accentColor = if (isLight) accentPreset.lightAccent else accentPreset.darkAccent
-    val accentGlow = accentColor.copy(alpha = 0.20f)
-    val accentDark = if (accentPreset == AccentPreset.MINT && !isLight) MintDark else accentColor.copy(alpha = 0.78f)
+    val accentColor = when {
+        dynamicScheme != null -> dynamicScheme.primary
+        isLight -> accentPreset.lightAccent
+        else -> accentPreset.darkAccent
+    }
+    val accentGlow = if (dynamicScheme != null) {
+        dynamicScheme.primaryContainer
+    } else {
+        accentColor.copy(alpha = if (isLight) 0.14f else 0.20f)
+    }
+    val accentDark = if (dynamicScheme != null) {
+        dynamicScheme.primary
+    } else if (accentPreset == AccentPreset.MINT && !isLight) {
+        MintDark
+    } else {
+        accentColor
+    }
 
-    val customColors = when (themeMode) {
-        ThemeMode.FLOWBORN_DARK -> FlowbornColors(
-            ink = Ink,
-            inkRaised = InkRaised,
-            inkCard = InkCard,
-            inkCardHover = InkCardHover,
-            inkBorder = InkBorder,
-            mist = Mist,
-            mistMuted = MistMuted,
-            mistDim = MistDim,
-            accent = accentColor,
-            accentDark = accentDark,
-            accentGlow = accentGlow,
-            isLight = false,
-        )
-        ThemeMode.AMOLED -> FlowbornColors(
+    val customColors = when {
+        themeMode == ThemeMode.AMOLED -> FlowbornColors(
             ink = AmoledBlack,
             inkRaised = AmoledRaised,
             inkCard = AmoledCard,
@@ -86,9 +92,31 @@ fun FlowbornTheme(
             accent = accentColor,
             accentDark = accentDark,
             accentGlow = accentGlow,
+            coral = Coral,
+            amber = Amber,
+            sky = Sky,
+            success = SuccessDark,
             isLight = false,
         )
-        ThemeMode.LIGHT -> FlowbornColors(
+        dynamicScheme != null -> FlowbornColors(
+            ink = dynamicScheme.background,
+            inkRaised = dynamicScheme.surface,
+            inkCard = dynamicScheme.surfaceVariant,
+            inkCardHover = dynamicScheme.surfaceContainerHigh,
+            inkBorder = dynamicScheme.outlineVariant,
+            mist = dynamicScheme.onBackground,
+            mistMuted = dynamicScheme.onSurfaceVariant,
+            mistDim = dynamicScheme.outline,
+            accent = dynamicScheme.primary,
+            accentDark = dynamicScheme.primary,
+            accentGlow = dynamicScheme.primaryContainer,
+            coral = dynamicScheme.error,
+            amber = if (isLight) Color(0xFFB45309) else Amber,
+            sky = if (isLight) Color(0xFF1D4ED8) else Sky,
+            success = if (isLight) SuccessLight else SuccessDark,
+            isLight = isLight,
+        )
+        isLight -> FlowbornColors(
             ink = CloudBg,
             inkRaised = CloudSurface,
             inkCard = CloudCard,
@@ -100,30 +128,32 @@ fun FlowbornTheme(
             accent = accentColor,
             accentDark = accentDark,
             accentGlow = accentGlow,
+            coral = Color(0xFFC24333),
+            amber = Color(0xFFB45309),
+            sky = Color(0xFF1D4ED8),
+            success = SuccessLight,
             isLight = true,
+        )
+        else -> FlowbornColors(
+            accent = accentColor,
+            accentDark = accentDark,
+            accentGlow = accentGlow,
+            coral = Coral,
+            amber = Amber,
+            sky = Sky,
+            success = SuccessDark,
+            isLight = false,
         )
     }
 
-    val colorScheme: ColorScheme = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val dyn = if (isLight) dynamicLightColorScheme(context) else dynamicDarkColorScheme(context)
-        dyn.copy(
-            background = customColors.ink,
-            surface = customColors.inkRaised,
-            surfaceVariant = customColors.inkCard,
-            onBackground = customColors.mist,
-            onSurface = customColors.mist,
-            onSurfaceVariant = customColors.mistMuted,
-            outline = customColors.inkBorder,
-            error = Coral,
-        )
-    } else if (isLight) {
+    val colorScheme: ColorScheme = if (isLight) {
         lightColorScheme(
             primary = customColors.accent,
             onPrimary = Color.White,
             primaryContainer = customColors.accentGlow,
             onPrimaryContainer = customColors.ink,
-            secondary = Sky,
-            tertiary = Amber,
+            secondary = customColors.sky,
+            tertiary = customColors.amber,
             background = customColors.ink,
             onBackground = customColors.mist,
             surface = customColors.inkRaised,
@@ -131,19 +161,19 @@ fun FlowbornTheme(
             surfaceVariant = customColors.inkCard,
             onSurfaceVariant = customColors.mistMuted,
             outline = customColors.inkBorder,
-            error = Color(0xFFC24333),
+            error = customColors.coral,
             onError = Color.White,
         )
     } else {
         darkColorScheme(
             primary = customColors.accent,
-            onPrimary = Ink,
+            onPrimary = customColors.ink,
             primaryContainer = customColors.accentGlow,
             onPrimaryContainer = customColors.accent,
-            secondary = Sky,
-            onSecondary = Ink,
-            tertiary = Amber,
-            onTertiary = Ink,
+            secondary = customColors.sky,
+            onSecondary = customColors.ink,
+            tertiary = customColors.amber,
+            onTertiary = customColors.ink,
             background = customColors.ink,
             onBackground = customColors.mist,
             surface = customColors.inkRaised,
@@ -151,10 +181,16 @@ fun FlowbornTheme(
             surfaceVariant = customColors.inkCard,
             onSurfaceVariant = customColors.mistMuted,
             outline = customColors.inkBorder,
-            error = Coral,
-            onError = Ink,
+            error = customColors.coral,
+            onError = customColors.ink,
         )
-    }
+    }.copy(
+        surfaceContainerLowest = customColors.ink,
+        surfaceContainerLow = customColors.inkRaised,
+        surfaceContainer = customColors.inkRaised,
+        surfaceContainerHigh = customColors.inkCard,
+        surfaceContainerHighest = customColors.inkCardHover,
+    )
 
     CompositionLocalProvider(LocalFlowbornColors provides customColors) {
         MaterialTheme(
