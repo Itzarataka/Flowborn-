@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -105,6 +104,8 @@ fun KindBadge(
                 letterSpacing = 0.4.sp,
             ),
             color = accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
         )
     }
@@ -408,8 +409,10 @@ fun MangaPosterCard(
             text = media.displayTitle,
             style = MaterialTheme.typography.titleSmall,
             color = colors.mist,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -425,81 +428,8 @@ fun MangaPosterCard(
             color = pillAccent.copy(alpha = 0.85f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-/**
- * Editorial asymmetrical portal card with atmospheric right-bleeding artwork & crisp typography.
- */
-@Composable
-fun CategoryBannerCard(
-    title: String,
-    eyebrow: String,
-    imageUrl: String?,
-    accentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalFlowbornColors.current
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colors.inkRaised,
-        border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.24f)),
-        modifier = modifier
-            .height(82.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth(0.62f)
-                        .fillMaxHeight()
-                        .align(Alignment.CenterEnd),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                colors.inkRaised,
-                                colors.inkRaised.copy(alpha = 0.92f),
-                                colors.inkRaised.copy(alpha = 0.42f),
-                            )
-                        )
-                    ),
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(horizontal = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Text(
-                    text = eyebrow.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 1.1.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = accentColor,
-                    maxLines = 1,
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = colors.mist,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 
@@ -555,8 +485,10 @@ fun SpotlightCoverItem(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = colors.mist,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

@@ -34,27 +34,58 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Create debug keystore
+      - name: Prepare release signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/flowborn-release.jks"
+          if [ -n "${RELEASE_KEYSTORE_BASE64:-}" ]; then
+            if [ -z "${RELEASE_STORE_PASSWORD:-}" ] || [ -z "${RELEASE_KEY_PASSWORD:-}" ]; then
+              echo "::error::STORE_PASSWORD and KEY_PASSWORD are required when RELEASE_KEYSTORE_BASE64 is set."
+              exit 1
+            fi
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            echo "KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set. Generating a temporary release key; updates signed with a different key will require an uninstall."
+            keytool -genkeypair -v -keystore "$KEYSTORE" \
+              -storepass ci-flowborn-release -alias upload -keypass ci-flowborn-release \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Flowborn CI,OU=Release,O=Flowborn,C=US"
+            echo "KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=ci-flowborn-release" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=ci-flowborn-release" >> "$GITHUB_ENV"
           fi
 
-      - name: Build debug APK
+      - name: Build release APK
         env:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-        run: ./gradlew :app:assembleDebug --stacktrace
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Prepare release APK and notes
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Flowborn-release.apk
+          awk 'BEGIN { c = 0 } /^## / { c++ } c == 1 { print } c == 2 { exit }' CHANGELOG.md \
+            | sed "s/^## Unreleased$/## What's New/" > dist/release-notes.md
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Flowborn-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: Flowborn-release-apk
+          path: dist/Flowborn-release.apk
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/*.apk
-          generate_release_notes: true
+          files: dist/Flowborn-release.apk
+          body_path: dist/release-notes.md
           prerelease: ${{ contains(github.ref_name, 'beta') }}

@@ -880,11 +880,13 @@ private fun DetailsHeroHeader(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         KindBadge(kind = media.kind)
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -893,12 +895,16 @@ private fun DetailsHeroHeader(
                                 text = media.provider.displayName,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = accentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Text(
                             text = media.formattedStatus,
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.mistMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 

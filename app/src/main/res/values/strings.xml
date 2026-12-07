@@ -26,8 +26,6 @@
     <string name="continuation_header">Continuation</string>
     <string name="related_works_header">Related Manga &amp; Light Novels</string>
     <string name="search_pill_label">Search</string>
-    <string name="banner_manga_manhwa">Manga &amp; Manhwa</string>
-    <string name="banner_light_novels">Light Novels</string>
     <string name="spotlight_picks_header">Spotlight Picks</string>
     <string name="read_novel">Read Novel</string>
     <string name="reading_now">Reading</string>

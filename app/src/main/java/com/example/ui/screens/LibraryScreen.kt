@@ -571,8 +571,10 @@ private fun LibraryPosterCard(
             text = item.title,
             style = MaterialTheme.typography.titleSmall,
             color = colors.mist,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

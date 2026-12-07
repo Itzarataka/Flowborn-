@@ -69,7 +69,6 @@ import com.example.domain.model.MangaMedia
 import com.example.domain.model.MediaKind
 import com.example.domain.model.ProviderHealthInfo
 import com.example.ui.components.AnimatedFlowbornLogo
-import com.example.ui.components.CategoryBannerCard
 import com.example.ui.components.EmptyOrRetryCard
 import com.example.ui.components.HomeLoadingSkeleton
 import com.example.ui.components.KindBadge
@@ -225,38 +224,6 @@ fun HomeScreen(
                                         onOpenDetails(media.id, media.provider, media.originalId)
                                     },
                                     onToggleSave = viewModel::toggleSave,
-                                )
-                            }
-                        }
-
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                CategoryBannerCard(
-                                    title = stringResource(R.string.banner_manga_manhwa),
-                                    eyebrow = "Visual",
-                                    imageUrl = state.feed.trending.firstOrNull()?.bestBanner
-                                        ?: state.feed.manhwa.firstOrNull()?.bestCover,
-                                    accentColor = providerAccent,
-                                    onClick = { onOpenDiscover(MediaKind.MANGA, false) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("banner_manga_manhwa"),
-                                )
-                                CategoryBannerCard(
-                                    title = stringResource(R.string.banner_light_novels),
-                                    eyebrow = "Prose",
-                                    imageUrl = state.feed.lightNovels.firstOrNull()?.bestBanner
-                                        ?: state.feed.lightNovels.firstOrNull()?.bestCover,
-                                    accentColor = colors.coral,
-                                    onClick = { onOpenDiscover(MediaKind.LIGHT_NOVEL, false) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("banner_light_novels"),
                                 )
                             }
                         }
@@ -550,6 +517,7 @@ private fun HeroSpotlightCarousel(
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -559,6 +527,8 @@ private fun HeroSpotlightCarousel(
                                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
                                 color = accentColor,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
                         }
 
@@ -566,8 +536,10 @@ private fun HeroSpotlightCarousel(
                             text = media.displayTitle,
                             style = MaterialTheme.typography.titleLarge,
                             color = colors.mist,
+                            minLines = 2,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth(),
                         )
 
                         val chVolLine = buildList {
@@ -582,6 +554,7 @@ private fun HeroSpotlightCarousel(
                             color = colors.mistMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
                         )
 
                         if (media.genres.isNotEmpty()) {
@@ -591,24 +564,28 @@ private fun HeroSpotlightCarousel(
                                 color = colors.mistDim,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
 
                         Spacer(modifier = Modifier.height(2.dp))
 
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Button(
                                 onClick = { onOpenDetails(media) },
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = accentColor,
                                     contentColor = colors.ink,
                                 ),
-                                modifier = Modifier.height(48.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
                             ) {
                                 Icon(
                                     imageVector = FlowbornIcons.BookOpen,
@@ -624,6 +601,8 @@ private fun HeroSpotlightCarousel(
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
 

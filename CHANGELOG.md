@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to Flowborn are recorded here.
+
+## v1.1.0-beta-4 - 2026-12-07
+
+### Added
+
+- Authentic AniList, MyAnimeList, and Kitsu provider marks using the official Simple Icons paths.
+- Adaptive, monochrome, and legacy launcher icon variants based on the in-app Flowborn mark.
+- GitHub release automation now publishes a minified `Flowborn-release.apk`.
+
+### Changed
+
+- Card titles can occupy two lines before ellipsizing, and card metadata is constrained to the card width.
+- Home hero status text and actions now shrink safely instead of pushing outside the card.
+- Details provider and status rows now ellipsize instead of overflowing.
+- Release downloads now point to release APKs rather than debug APKs.
+
+### Fixed
+
+- Fixed manga, manhwa, and light-novel card text escaping card boundaries.
+- Fixed uneven poster card heights caused by one-line titles.
+- Fixed provider/status text overflowing in the Details header.
+- Fixed action buttons overflowing in the Home hero card.
+
+### Removed
+
+- Removed the split category-banner section from Home.
+- Removed the unused `CategoryBannerCard` component and its banner strings.
+- Removed the old custom provider glyph drawings.
+
+### Verification
+
+- `./gradlew :app:compileDebugKotlin`
+- `./gradlew testDebugUnitTest`
+- `./gradlew :app:assembleDebug`
+- `./gradlew :app:assembleRelease`
+- `./gradlew :app:lintDebug`
+
+## v1.1.0-beta-3 - 2026-12-06
+
+### Added
+
+- Reader settings screen with layout, direction, dual-page, color, crop, spacing, screen, volume-button, zoom, data-saver, quality, and JPEG options.
+- Pinch-to-zoom support in the chapter reader.
+- Kitsu PKCE OAuth sign-in.
+- Unit tests for reader settings and reader zoom behavior.
+
+### Changed
+
+- Updated the app version to `1.1.0-beta-3` (`versionCode` 3).
+- Refined provider switching and catalog source selection.
