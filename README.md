@@ -16,13 +16,12 @@ Release assets use the name `Flowborn-release.apk`. These are optimized release 
 
 ## What's New
 
-### v1.1.0-beta-4
+### v1.1.0-beta-5
 
-- Fixed manga, manhwa, and light-novel card text clipping by constraining titles, badges, metadata, and action rows.
-- Replaced the custom provider glyphs with authentic AniList, MyAnimeList, and Kitsu logos.
-- Updated the launcher icon to match the in-app Flowborn mark, including adaptive and monochrome variants.
-- Removed the split category-banner section from Home and cleaned up its unused component and strings.
-- GitHub release builds now publish a minified `Flowborn-release.apk` instead of a debug APK.
+- Removed the Spotlight Picks rail from Home.
+- Section headers and poster card titles now ellipsize cleanly inside their bounds.
+- Faster cold start: the app no longer downloads inactive provider catalogs, defers tracker sync, and keeps cached feeds for 30 minutes.
+- Card cover art requests smaller images and drops the full-screen blurred backdrop for smoother scrolling.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use the newest section of that file.
 

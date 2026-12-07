@@ -256,13 +256,14 @@ fun SectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
             if (!eyebrow.isNullOrBlank()) {
                 Text(
                     text = eyebrow.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp),
                     color = accent,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
@@ -309,6 +310,7 @@ fun MangaPosterCard(
 
     Column(
         modifier = modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .testTag("manga_card_${media.id}"),
@@ -427,66 +429,6 @@ fun MangaPosterCard(
             style = MaterialTheme.typography.labelSmall,
             color = pillAccent.copy(alpha = 0.85f),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/**
- * Rectangular spotlight cover card: portrait artwork with editorial title below.
- */
-@Composable
-fun SpotlightCoverItem(
-    title: String,
-    imageUrl: String,
-    accentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalFlowbornColors.current
-    Column(
-        modifier = modifier
-            .width(122.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag("spotlight_item"),
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = colors.inkCard,
-            border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.32f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.68f),
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
-                            )
-                        ),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(7.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.mist,
-            minLines = 2,
-            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
         )

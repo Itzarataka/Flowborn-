@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import com.example.ui.components.FlowbornIcons
-import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -48,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -75,7 +73,6 @@ import com.example.ui.components.KindBadge
 import com.example.ui.components.MangaPosterCard
 import com.example.ui.components.ProviderSwitcherToolbarButton
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpotlightCoverItem
 import com.example.ui.components.brandAccent
 import com.example.ui.components.statusDotColor
 import com.example.ui.theme.LocalFlowbornColors
@@ -113,14 +110,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(380.dp)
-                    .let { mod ->
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            mod.blur(28.dp)
-                        } else {
-                            mod
-                        }
-                    }
-                    .alpha(0.32f),
+                    .alpha(0.26f),
             )
         }
         Box(
@@ -234,32 +224,6 @@ fun HomeScreen(
                                 accentColor = providerAccent,
                                 onSelect = viewModel::selectKind,
                             )
-                        }
-
-                        if (state.spotlightCollections.isNotEmpty()) {
-                            item {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    SectionHeader(
-                                        title = stringResource(R.string.spotlight_picks_header),
-                                        eyebrow = "Curated",
-                                        accent = providerAccent,
-                                        onActionClick = { onOpenDiscover(state.selectedKind, false) },
-                                    )
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    ) {
-                                        items(state.spotlightCollections, key = { it.id }) { media ->
-                                            SpotlightCoverItem(
-                                                title = media.displayTitle,
-                                                imageUrl = media.bestCover,
-                                                accentColor = providerAccent,
-                                                onClick = { onOpenDetails(media.id, media.provider, media.originalId) },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
 
                         if (state.history.isNotEmpty()) {

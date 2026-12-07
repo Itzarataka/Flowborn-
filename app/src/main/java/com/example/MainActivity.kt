@@ -109,6 +109,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SettingsViewModel
 import com.example.ui.theme.FlowbornTheme
 import com.example.ui.theme.LocalFlowbornColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -263,9 +264,12 @@ private fun FlowbornRootScaffold(container: AppContainer) {
 
     var isProviderSwitcherOpen by remember { mutableStateOf(false) }
 
-    // Quiet background pull from connected trackers (AniList / MAL / Kitsu) on launch when Auto-Sync is enabled
+    // Quiet background pull from connected trackers (AniList / MAL / Kitsu) on launch when Auto-Sync is enabled.
+    // Deferred so the home feed and cover art are not competing for bandwidth during cold start.
     LaunchedEffect(Unit) {
-        if (userSettings.autoTrackerSync && container.trackerSyncManager.connectedProviders().isNotEmpty()) {
+        if (!userSettings.autoTrackerSync) return@LaunchedEffect
+        delay(3500L)
+        if (container.trackerSyncManager.connectedProviders().isNotEmpty()) {
             container.trackerSyncManager.syncBidirectional(pushLocal = false)
         }
     }

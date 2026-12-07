@@ -87,7 +87,7 @@ class APIProviderManager(
     private val inFlightHome = mutableMapOf<ApiProvider, CompletableDeferred<HomeFeed>>()
     private val inFlightDetails = mutableMapOf<String, CompletableDeferred<MangaMedia>>()
 
-    private val freshTtlMs = 10L * 60L * 1000L
+    private val freshTtlMs = 30L * 60L * 1000L
     private val switchMutex = Mutex()
     private var confirmationContinuation: ((MangaMedia?) -> Unit)? = null
 
@@ -97,12 +97,14 @@ class APIProviderManager(
             _preferredProvider.value = saved.preferredProvider
             _activeProvider.value = saved.activeProvider
             _autoFallbackEnabled.value = saved.autoFallbackEnabled
-            prewarmAllProviders(activeFirst = saved.activeProvider)
+            prewarmAllProviders()
         }
     }
 
-    private fun prewarmAllProviders(activeFirst: ApiProvider) {
-        // 1. Immediately hydrate Room caches across all providers (fast local disk I/O, zero network)
+    private fun prewarmAllProviders() {
+        // Hydrate Room caches across all providers (fast local disk I/O, zero network).
+        // Inactive providers are warmed on demand when the user switches to them so that
+        // cold start only competes for bandwidth with the active feed and its cover images.
         ApiProvider.entries.forEach { provider ->
             scope.launch {
                 val cached = getCachedHomeFeed(provider)
@@ -114,25 +116,6 @@ class APIProviderManager(
                 }
             }
         }
-        // 2. Defer inactive provider network warming so cold-start active feed + visible covers finish first
-        ApiProvider.entries
-            .filter { it != activeFirst }
-            .forEachIndexed { idx, provider ->
-                scope.launch {
-                    delay(1800L + idx * 450L)
-                    if (homeCache[provider] != null) return@launch
-                    val started = System.currentTimeMillis()
-                    runCatching { services[provider]!!.getHomeFeed() }
-                        .onSuccess { live ->
-                            val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)
-                            healthMonitor.recordSuccess(provider, elapsed)
-                            saveHomeCache(provider, live)
-                        }
-                        .onFailure { err ->
-                            healthMonitor.recordFailure(provider, err)
-                        }
-                }
-            }
     }
 
     fun dismissToast() {

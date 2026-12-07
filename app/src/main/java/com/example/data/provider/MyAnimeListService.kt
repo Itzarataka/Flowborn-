@@ -269,6 +269,7 @@ class MyAnimeListService(
             val rawImg = DATA_SRC_REGEX.find(row)?.groupValues?.getOrNull(1)
                 ?: SRC_IMG_REGEX.find(row)?.groupValues?.getOrNull(1).orEmpty()
             val fullImg = upgradeMalImageUrl(rawImg)
+            val thumbImg = malThumbUrl(rawImg, fullImg)
 
             val infoBlock = INFO_BLOCK_REGEX.find(row)?.groupValues?.getOrNull(1).orEmpty()
             val cleanInfo = decodeHtml(TAG_REGEX.replace(infoBlock, "\n"))
@@ -288,7 +289,7 @@ class MyAnimeListService(
                     id = MediaDataNormalizer.computeAppMediaId(ApiProvider.MAL, malId.toString()),
                     titleRomaji = title,
                     titleEnglish = title,
-                    coverLarge = fullImg,
+                    coverLarge = thumbImg,
                     coverExtraLarge = fullImg,
                     format = fmt,
                     countryOfOrigin = origin,
@@ -325,6 +326,7 @@ class MyAnimeListService(
             val rawImg = DATA_SRC_REGEX.find(row)?.groupValues?.getOrNull(1)
                 ?: SRC_IMG_REGEX.find(row)?.groupValues?.getOrNull(1).orEmpty()
             val fullImg = upgradeMalImageUrl(rawImg)
+            val thumbImg = malThumbUrl(rawImg, fullImg)
 
             val snippetRaw = SEARCH_SNIPPET_REGEX.find(row)?.groupValues?.getOrNull(1).orEmpty()
             val synopsis = decodeHtml(TAG_REGEX.replace(snippetRaw, " "))
@@ -355,7 +357,7 @@ class MyAnimeListService(
                     id = MediaDataNormalizer.computeAppMediaId(ApiProvider.MAL, malId.toString()),
                     titleRomaji = title,
                     titleEnglish = title,
-                    coverLarge = fullImg,
+                    coverLarge = thumbImg,
                     coverExtraLarge = fullImg,
                     description = synopsis,
                     format = fmt,
@@ -385,6 +387,7 @@ class MyAnimeListService(
             val rawImg = DATA_SRC_REGEX.find(rawBlock)?.groupValues?.getOrNull(1)
                 ?: SRC_IMG_REGEX.find(rawBlock)?.groupValues?.getOrNull(1).orEmpty()
             val fullImg = upgradeMalImageUrl(rawImg)
+            val thumbImg = malThumbUrl(rawImg, fullImg)
 
             val infoSpan = Regex("""<span class="item">([^<]*(?:Manga|Manhwa|Manhua|Light Novel|Novel|One-shot)[^<]*)</span>""", RegexOption.IGNORE_CASE)
                 .find(rawBlock)?.groupValues?.getOrNull(1).orEmpty()
@@ -412,7 +415,7 @@ class MyAnimeListService(
                     id = MediaDataNormalizer.computeAppMediaId(ApiProvider.MAL, malId.toString()),
                     titleRomaji = title,
                     titleEnglish = title,
-                    coverLarge = fullImg,
+                    coverLarge = thumbImg,
                     coverExtraLarge = fullImg,
                     description = synopsis,
                     format = fmt,
@@ -694,6 +697,21 @@ class MyAnimeListService(
             .replace(Regex("""/r/\d+x\d+"""), "")
             .replace(Regex("""\?s=[^"'\s]+$"""), "")
         return if (upgraded.contains("/images/")) upgraded else trimmed
+    }
+
+    /**
+     * Card-sized image for rails and grids. Keeps an already-resized CDN URL, otherwise
+     * requests a compact variant so lists download far less data than the full cover.
+     */
+    internal fun malThumbUrl(rawUrl: String, fallbackFullUrl: String): String {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank() || trimmed.contains("spacer.gif")) return fallbackFullUrl
+        if (trimmed.contains("/r/")) return trimmed
+        return if (trimmed.contains("/images/")) {
+            trimmed.replace("/images/", "/r/120x180/images/")
+        } else {
+            trimmed
+        }
     }
 
     private fun decodeHtml(input: String): String {

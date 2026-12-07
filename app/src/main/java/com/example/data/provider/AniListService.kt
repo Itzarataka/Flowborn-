@@ -84,7 +84,7 @@ class AniListService(
             }
         """.trimIndent()
 
-        val (raw, _) = executeQuery(query, emptyMap())
+        val (raw, _) = executeQuery(query, emptyMap(), retries = 1)
         val parsed = json.decodeFromString<AniListHomeResponse>(raw)
         val data = parsed.data ?: error("Empty AniList home response")
 

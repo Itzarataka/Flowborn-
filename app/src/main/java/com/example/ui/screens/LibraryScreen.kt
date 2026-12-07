@@ -112,6 +112,8 @@ fun LibraryScreen(
                     text = "${state.totalCount} tracked · AniList · MAL · Kitsu",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.mistMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             ProviderSwitcherToolbarButton(
@@ -486,6 +488,7 @@ private fun LibraryPosterCard(
 
     Column(
         modifier = Modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onOpen),
     ) {

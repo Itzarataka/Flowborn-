@@ -28,7 +28,6 @@ data class HomeUiState(
     val filteredTrending: List<MangaMedia> = emptyList(),
     val filteredTopRated: List<MangaMedia> = emptyList(),
     val filteredNew: List<MangaMedia> = emptyList(),
-    val spotlightCollections: List<MangaMedia> = emptyList(),
     val selectedKind: MediaKind = MediaKind.ALL,
     val savedIds: Set<Int> = emptySet(),
     val savedCount: Int = 0,
@@ -90,9 +89,6 @@ class HomeViewModel(
         } else {
             feed.newlyAdded.filter { it.kind == selectedKind }
         }
-        val spotlightPool = (feed.heroItems + feed.manhwa.take(4) + feed.lightNovels.take(4))
-            .distinctBy { it.id }
-            .take(10)
 
         HomeUiState(
             isLoading = isLoading,
@@ -101,7 +97,6 @@ class HomeViewModel(
             filteredTrending = filteredTrending,
             filteredTopRated = filteredTopRated,
             filteredNew = filteredNew,
-            spotlightCollections = spotlightPool,
             selectedKind = selectedKind,
             savedIds = libraryItems.mapTo(HashSet(libraryItems.size)) { it.mediaId },
             savedCount = libraryItems.size,

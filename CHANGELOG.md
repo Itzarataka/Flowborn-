@@ -2,6 +2,17 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.1.0-beta-5 - 2026-12-07
+
+### Changed
+
+- Removed the Spotlight Picks rail from Home.
+- Home, Discover, and Library card titles and section headers now ellipsize inside their bounds.
+- Cold start no longer downloads inactive provider catalogs, so the active feed and cover art load first.
+- Cached feeds stay fresh for 30 minutes, making repeat launches near-instant.
+- Card cover art now requests card-sized images to cut image download time.
+- Dropped the full-screen blurred backdrop for smoother scrolling.
+
 ## v1.1.0-beta-4 - 2026-12-07
 
 ### Added
