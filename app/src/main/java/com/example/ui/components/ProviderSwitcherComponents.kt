@@ -1,10 +1,12 @@
 package com.example.ui.components
 
 import android.animation.ValueAnimator
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -52,15 +54,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,6 +82,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -503,24 +503,22 @@ private fun ProviderStatusBadge(
 }
 
 /**
- * Unified Account Connection Dialog supporting AniList, MyAnimeList, and Kitsu.
+ * One-click OAuth dialog. Opens the provider's official authorization page in a Custom Tab.
  */
 @Composable
-fun ConnectTrackerDialog(
-    provider: ApiProvider,
-    initialClientId: String,
-    isOAuthConfigured: Boolean,
-    builtInOAuthUrl: (String?) -> String?,
-    isBusy: Boolean,
-    onSaveClientId: (String) -> Unit,
+fun AccountConnectDialog(
+    accountName: String,
+    accountId: String,
+    accent: Color,
+    logo: @Composable (Dp) -> Unit,
+    unavailableReason: String?,
+    buildAuthUrl: () -> String?,
+    onLaunched: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalFlowbornColors.current
     val context = LocalContext.current
-    val accent = provider.brandAccent()
-    val requiresClientId = !isOAuthConfigured
-
-    var oauthClientId by remember(provider, initialClientId) { mutableStateOf(initialClientId) }
+    var launchError by remember(accountId) { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -530,7 +528,7 @@ fun ConnectTrackerDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
-                .testTag("connect_tracker_dialog_${provider.id}"),
+                .testTag("account_connect_dialog_$accountId"),
         ) {
             Column(
                 modifier = Modifier
@@ -547,15 +545,15 @@ fun ConnectTrackerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        ProviderLogoMark(provider = provider, size = 36.dp)
+                        logo(36.dp)
                         Column {
                             Text(
-                                text = "Connect ${provider.displayName}",
+                                text = "Connect $accountName",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = colors.mist,
                             )
                             Text(
-                                text = "Two-way reading list & chapter progress sync",
+                                text = "Official $accountName sign-in",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.mistMuted,
                             )
@@ -566,68 +564,79 @@ fun ConnectTrackerDialog(
                     }
                 }
 
-                val authUrl = remember(provider, oauthClientId, isOAuthConfigured) {
-                    builtInOAuthUrl(oauthClientId.ifBlank { null })
-                }
-                Text(
-                    text = "Sign in securely with ${provider.displayName} to sync your reading list and chapter progress.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.mistMuted,
-                )
-                if (requiresClientId) {
-                    OutlinedTextField(
-                        value = oauthClientId,
-                        onValueChange = { oauthClientId = it },
-                        label = { Text("${provider.displayName} OAuth Client ID") },
-                        supportingText = {
-                            Text("Public app ID, not a secret. Redirect URI: flowborn://oauth/callback")
-                        },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accent,
-                            focusedLabelColor = accent,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("tracker_client_id_input"),
-                    )
+                if (unavailableReason != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.coral.copy(alpha = 0.12f),
+                        border = BorderStroke(0.75.dp, colors.coral.copy(alpha = 0.35f)),
+                    ) {
+                        Text(
+                            text = unavailableReason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.mist,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                } else {
                     Text(
-                        text = "Create an app in the ${provider.displayName} developer console, then add this client ID. It stays on this device.",
+                        text = "You'll be taken to $accountName to sign in and approve access. Your password and tokens never enter Flowborn.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.mistMuted,
+                    )
+                }
+
+                launchError?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = colors.coral)
+                }
+
+                Button(
+                    onClick = {
+                        val url = buildAuthUrl()
+                        if (url.isNullOrBlank()) {
+                            launchError = "$accountName sign-in is unavailable right now."
+                        } else {
+                            launchError = null
+                            if (openOAuthPage(context, url)) {
+                                onLaunched()
+                            } else {
+                                launchError = "No browser is available to open $accountName."
+                            }
+                        }
+                    },
+                    enabled = unavailableReason == null,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("account_open_oauth_button"),
+                ) {
+                    Icon(FlowbornIcons.Link, null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Continue with $accountName", fontWeight = FontWeight.Bold)
+                }
+                if (unavailableReason == null) {
+                    Text(
+                        text = "You'll return to Flowborn automatically after authorizing.",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.mistMuted,
                     )
                 }
-                Button(
-                    onClick = {
-                        val trimmed = oauthClientId.trim()
-                        if (trimmed.isNotBlank()) onSaveClientId(trimmed)
-                        runCatching {
-                            require(!authUrl.isNullOrBlank()) { "Enter a client ID to continue" }
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
-                        }
-                    },
-                    enabled = !isBusy && !authUrl.isNullOrBlank(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("tracker_open_oauth_button"),
-                ) {
-                    if (isBusy) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                    } else {
-                        Icon(FlowbornIcons.Link, null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text("Continue with ${provider.displayName}", fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    text = "You'll return to Flowborn automatically after authorizing.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.mistMuted,
-                )
             }
         }
     }
+}
+
+private fun openOAuthPage(context: Context, url: String): Boolean {
+    val uri = Uri.parse(url)
+    return runCatching {
+        CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .setUrlBarHidingEnabled(true)
+            .build()
+            .launchUrl(context, uri)
+        true
+    }.recoverCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
 }
 
 @Composable

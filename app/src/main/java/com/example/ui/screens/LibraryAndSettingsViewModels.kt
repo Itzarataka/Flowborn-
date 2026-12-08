@@ -59,8 +59,6 @@ class LibraryViewModel(
     private val statusFilter = MutableStateFlow<ReadingStatus?>(null)
     private val kindFilter = MutableStateFlow(MediaKind.ALL)
     private val historyTab = MutableStateFlow(false)
-    private val _isConnectingTracker = MutableStateFlow(false)
-    val isConnectingTracker: StateFlow<Boolean> = _isConnectingTracker.asStateFlow()
 
     private val providerPairFlow = combine(
         apiProviderManager.activeProvider,
@@ -142,20 +140,13 @@ class LibraryViewModel(
         }
     }
 
-    fun getCustomClientId(provider: ApiProvider): String =
-        apiProviderManager.settingsManager.getCustomOAuthClientId(provider)
+    fun signInUnavailableReason(provider: ApiProvider): String? =
+        apiProviderManager.settingsManager.signInUnavailableReason(provider)
 
-    fun hasOAuthClientConfig(provider: ApiProvider): Boolean =
-        apiProviderManager.settingsManager.hasOAuthClientConfig(provider)
-
-    fun saveCustomClientId(provider: ApiProvider, clientId: String) {
-        apiProviderManager.settingsManager.saveCustomOAuthClientId(provider, clientId)
-    }
-
-    fun buildOAuthUrl(provider: ApiProvider, clientIdOverride: String? = null): String? = when (provider) {
-        ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl(clientIdOverride)
-        ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl(clientIdOverride)
-        ApiProvider.KITSU -> apiProviderManager.settingsManager.buildKitsuPkceAuthUrl(clientIdOverride)
+    fun buildOAuthUrl(provider: ApiProvider): String? = when (provider) {
+        ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl()
+        ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl()
+        ApiProvider.KITSU -> null
     }
 
     private data class LibraryTrackerMeta(
@@ -283,6 +274,7 @@ class SettingsViewModel(
     val autoFallbackEnabled: StateFlow<Boolean> = apiProviderManager.autoFallbackEnabled
     val healthMap: StateFlow<Map<ApiProvider, ProviderHealthInfo>> = apiProviderManager.healthMap
     val authStateMap: StateFlow<Map<ApiProvider, ProviderAuthState>> = apiProviderManager.authStateMap
+    val discordAuthState: StateFlow<ProviderAuthState> = apiProviderManager.settingsManager.discordAuthState
     val trackerSyncStatus: StateFlow<TrackerSyncStatus> = trackerSyncManager.syncStatus
 
     val currentUser: StateFlow<FirebaseUser?> = googleAuthHelper.authStateFlow.stateIn(
@@ -296,9 +288,6 @@ class SettingsViewModel(
 
     private val _isSigningIn = MutableStateFlow(false)
     val isSigningIn: StateFlow<Boolean> = _isSigningIn.asStateFlow()
-
-    private val _isConnectingTracker = MutableStateFlow(false)
-    val isConnectingTracker: StateFlow<Boolean> = _isConnectingTracker.asStateFlow()
 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
@@ -401,37 +390,25 @@ class SettingsViewModel(
         }
     }
 
-    fun getCustomClientId(provider: ApiProvider): String =
-        apiProviderManager.settingsManager.getCustomOAuthClientId(provider)
+    fun signInUnavailableReason(provider: ApiProvider): String? =
+        apiProviderManager.settingsManager.signInUnavailableReason(provider)
 
-    fun hasOAuthClientConfig(provider: ApiProvider): Boolean =
-        apiProviderManager.settingsManager.hasOAuthClientConfig(provider)
-
-    fun saveCustomClientId(provider: ApiProvider, clientId: String) {
-        apiProviderManager.settingsManager.saveCustomOAuthClientId(provider, clientId)
+    fun buildOAuthUrl(provider: ApiProvider): String? = when (provider) {
+        ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl()
+        ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl()
+        ApiProvider.KITSU -> null
     }
 
-    fun buildOAuthUrl(provider: ApiProvider, clientIdOverride: String? = null): String? = when (provider) {
-        ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl(clientIdOverride)
-        ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl(clientIdOverride)
-        ApiProvider.KITSU -> apiProviderManager.settingsManager.buildKitsuPkceAuthUrl(clientIdOverride)
-    }
+    fun buildDiscordOAuthUrl(): String? = apiProviderManager.settingsManager.buildDiscordOAuthUrl()
 
-    fun connectWithInput(provider: ApiProvider, rawInput: String, onSuccess: () -> Unit = {}) {
-        viewModelScope.launch {
-            _isConnectingTracker.value = true
-            apiProviderManager.settingsManager.connectWithInput(provider, rawInput)
-                .onSuccess { auth ->
-                    _statusBanner.value = "Connected ${provider.displayName} (${auth.username})"
-                    onSuccess()
-                    syncSettingsToCloudIfSignedIn()
-                    trackerSyncManager.syncBidirectional(pushLocal = true)
-                }
-                .onFailure {
-                    _statusBanner.value = it.message ?: "${provider.displayName} connection failed"
-                }
-            _isConnectingTracker.value = false
-        }
+    fun hasDiscordOAuthConfig(): Boolean = apiProviderManager.settingsManager.hasDiscordOAuthConfig()
+
+    fun discordSignInUnavailableReason(): String? =
+        apiProviderManager.settingsManager.discordSignInUnavailableReason()
+
+    fun disconnectDiscord() {
+        apiProviderManager.settingsManager.disconnectDiscord()
+        _statusBanner.value = "Disconnected Discord account"
     }
 
     fun disconnectProviderAuth(provider: ApiProvider) {

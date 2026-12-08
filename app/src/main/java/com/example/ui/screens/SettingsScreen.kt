@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,7 +62,9 @@ import com.example.domain.model.ProviderAuthState
 import com.example.domain.model.ProviderConnectionStatus
 import com.example.domain.model.ProviderHealthInfo
 import com.example.domain.model.ReaderMode
-import com.example.ui.components.ConnectTrackerDialog
+import com.example.ui.components.AccountConnectDialog
+import com.example.ui.components.DiscordAccent
+import com.example.ui.components.DiscordLogoMark
 import com.example.ui.components.ProviderLogoMark
 import com.example.ui.components.ProviderSwitcherToolbarButton
 import com.example.ui.components.brandAccent
@@ -85,16 +88,16 @@ fun SettingsScreen(
     val autoFallback by viewModel.autoFallbackEnabled.collectAsStateWithLifecycle()
     val healthMap by viewModel.healthMap.collectAsStateWithLifecycle()
     val authStateMap by viewModel.authStateMap.collectAsStateWithLifecycle()
+    val discordAuthState by viewModel.discordAuthState.collectAsStateWithLifecycle()
     val syncStatus by viewModel.trackerSyncStatus.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val testingProvider by viewModel.testingProvider.collectAsStateWithLifecycle()
     val isSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
-    val isConnectingTracker by viewModel.isConnectingTracker.collectAsStateWithLifecycle()
 
     val colors = LocalFlowbornColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    var connectDialogProvider by remember { mutableStateOf<ApiProvider?>(null) }
+    var connectDialogAccount by remember { mutableStateOf<ConnectAccount?>(null) }
 
     LaunchedEffect(banner) {
         banner?.let {
@@ -234,128 +237,33 @@ fun SettingsScreen(
                     HorizontalDivider(color = colors.mist.copy(alpha = 0.08f))
 
                     ApiProvider.entries.forEachIndexed { idx, provider ->
-                        val auth = authStateMap[provider]
-                        val isConnected = auth?.isAuthenticated == true
-                        val brand = provider.brandAccent()
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .testTag("tracker_account_row_${provider.id}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(modifier = Modifier.size(40.dp)) {
-                                if (isConnected && !auth.avatarUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = auth.avatarUrl,
-                                        contentDescription = "${provider.displayName} avatar",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(CircleShape)
-                                            .background(colors.inkCard),
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .background(colors.inkRaised, CircleShape)
-                                            .padding(2.dp),
-                                    ) {
-                                        ProviderLogoMark(provider = provider, size = 16.dp)
-                                    }
-                                } else {
-                                    ProviderLogoMark(provider = provider, size = 38.dp)
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = provider.displayName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = colors.mist,
-                                    )
-                                    if (isConnected) {
-                                        Icon(
-                                            imageVector = FlowbornIcons.CheckBadge,
-                                            contentDescription = "Connected",
-                                            tint = colors.success,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = if (isConnected) {
-                                        "Connected as ${auth.username ?: "Account"}"
-                                    } else {
-                                        "Not connected — tap Connect to sync"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isConnected) colors.success else colors.mistMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (isConnected) {
-                                    val syncMs = auth.lastSyncMs
-                                    Text(
-                                        text = if (syncMs > 0L) {
-                                            "${auth.authMethodLabel} · Last sync " +
-                                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                                    .format(Date(syncMs))
-                                        } else {
-                                            "${auth.authMethodLabel} · Ready for first sync"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.mistMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            if (isConnected) {
-                                OutlinedButton(
-                                    onClick = { viewModel.disconnectProviderAuth(provider) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(0.75.dp, colors.coral.copy(alpha = 0.45f)),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.testTag("disconnect_tracker_${provider.id}"),
-                                ) {
-                                    Text("Disconnect", color = colors.coral, style = MaterialTheme.typography.labelMedium)
-                                }
-                            } else {
-                                Button(
-                                    onClick = { connectDialogProvider = provider },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = brand.copy(alpha = 0.16f),
-                                        contentColor = brand,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.testTag("connect_tracker_${provider.id}"),
-                                ) {
-                                    Icon(
-                                        imageVector = FlowbornIcons.Link,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = stringResource(R.string.connect_account),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                        }
-
+                        AccountRow(
+                            name = provider.displayName,
+                            accountKey = provider.id,
+                            accent = provider.brandAccent(),
+                            auth = authStateMap[provider],
+                            isTracker = true,
+                            logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
+                            onConnect = { connectDialogAccount = ConnectAccount.Tracker(provider) },
+                            onDisconnect = { viewModel.disconnectProviderAuth(provider) },
+                        )
                         if (idx < ApiProvider.entries.lastIndex) {
                             HorizontalDivider(color = colors.mist.copy(alpha = 0.06f))
                         }
                     }
+
+                    HorizontalDivider(color = colors.mist.copy(alpha = 0.06f))
+
+                    AccountRow(
+                        name = "Discord",
+                        accountKey = "DISCORD",
+                        accent = DiscordAccent,
+                        auth = discordAuthState,
+                        isTracker = false,
+                        logo = { logoSize -> DiscordLogoMark(size = logoSize) },
+                        onConnect = { connectDialogAccount = ConnectAccount.Discord },
+                        onDisconnect = viewModel::disconnectDiscord,
+                    )
                 }
             }
 
@@ -747,18 +655,169 @@ fun SettingsScreen(
         }
     }
 
-    connectDialogProvider?.let { provider ->
-        ConnectTrackerDialog(
-            provider = provider,
-            initialClientId = viewModel.getCustomClientId(provider),
-            isOAuthConfigured = viewModel.hasOAuthClientConfig(provider),
-            builtInOAuthUrl = { override -> viewModel.buildOAuthUrl(provider, override) },
-            isBusy = isConnectingTracker,
-            onSaveClientId = { cid -> viewModel.saveCustomClientId(provider, cid) },
-            onDismiss = { connectDialogProvider = null },
+    when (val target = connectDialogAccount) {
+        is ConnectAccount.Tracker -> {
+            val provider = target.provider
+            AccountConnectDialog(
+                accountName = provider.displayName,
+                accountId = provider.id,
+                accent = provider.brandAccent(),
+                logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
+                unavailableReason = viewModel.signInUnavailableReason(provider),
+                buildAuthUrl = { viewModel.buildOAuthUrl(provider) },
+                onLaunched = { connectDialogAccount = null },
+                onDismiss = { connectDialogAccount = null },
+            )
+        }
+        ConnectAccount.Discord -> AccountConnectDialog(
+            accountName = "Discord",
+            accountId = "DISCORD",
+            accent = DiscordAccent,
+            logo = { logoSize -> DiscordLogoMark(size = logoSize) },
+            unavailableReason = viewModel.discordSignInUnavailableReason(),
+            buildAuthUrl = { viewModel.buildDiscordOAuthUrl() },
+            onLaunched = { connectDialogAccount = null },
+            onDismiss = { connectDialogAccount = null },
         )
+        null -> Unit
     }
 }
+
+private sealed interface ConnectAccount {
+    data class Tracker(val provider: ApiProvider) : ConnectAccount
+    data object Discord : ConnectAccount
+}
+
+@Composable
+private fun AccountRow(
+    name: String,
+    accountKey: String,
+    accent: Color,
+    auth: ProviderAuthState?,
+    isTracker: Boolean,
+    logo: @Composable (Dp) -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    val colors = LocalFlowbornColors.current
+    val isConnected = auth?.isAuthenticated == true
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .testTag("tracker_account_row_$accountKey"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(modifier = Modifier.size(40.dp)) {
+            if (isConnected && !auth.avatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = auth.avatarUrl,
+                    contentDescription = "$name avatar",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(colors.inkCard),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .background(colors.inkRaised, CircleShape)
+                        .padding(2.dp),
+                ) {
+                    logo(16.dp)
+                }
+            } else {
+                logo(38.dp)
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.mist,
+                )
+                if (isConnected) {
+                    Icon(
+                        imageVector = FlowbornIcons.CheckBadge,
+                        contentDescription = "Connected",
+                        tint = colors.success,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+            Text(
+                text = if (isConnected) {
+                    "Connected as ${auth.username ?: "Account"}"
+                } else if (isTracker) {
+                    "Not connected — tap Connect to sync"
+                } else {
+                    "Not connected — tap Connect to link"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isConnected) colors.success else colors.mistMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (isConnected) {
+                val syncMs = auth.lastSyncMs
+                Text(
+                    text = when {
+                        !isTracker -> auth.authMethodLabel.orEmpty()
+                        syncMs > 0L -> "${auth.authMethodLabel} · Last sync " +
+                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(syncMs))
+                        else -> "${auth.authMethodLabel} · Ready for first sync"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.mistMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (isConnected) {
+            OutlinedButton(
+                onClick = onDisconnect,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(0.75.dp, colors.coral.copy(alpha = 0.45f)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.testTag("disconnect_tracker_$accountKey"),
+            ) {
+                Text("Disconnect", color = colors.coral, style = MaterialTheme.typography.labelMedium)
+            }
+        } else {
+            Button(
+                onClick = onConnect,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent.copy(alpha = 0.16f),
+                    contentColor = accent,
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.testTag("connect_tracker_$accountKey"),
+            ) {
+                Icon(
+                    imageVector = FlowbornIcons.Link,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.connect_account),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

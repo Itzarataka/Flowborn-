@@ -2,6 +2,16 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.1.0-beta-6 - 2026-12-08
+
+### Changed
+
+- Account connections now open the provider's official authorization page in a Custom Tab and return through the `flowborn://oauth/callback` deep link.
+- Users never enter tokens, client IDs, or developer-app settings in the app.
+- Added Discord linking with OAuth2 Authorization Code + PKCE (S256, `identify` scope).
+- MyAnimeList uses public-client Authorization Code + PKCE (plain); AniList uses its official implicit grant.
+- Removed the Kitsu connect flow because Kitsu does not offer a third-party authorization-code or PKCE grant; the app now explains the limitation instead of using an insecure workaround.
+
 ## v1.1.0-beta-5 - 2026-12-07
 
 ### Changed

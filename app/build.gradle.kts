@@ -20,12 +20,13 @@ android {
     applicationId = "com.aistudio.flowborn.k9xmq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "1.1.0-beta-5"
+    versionCode = 6
+    versionName = "1.1.0-beta-6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "MAL_CLIENT_ID", oauthBuildValue("MAL_CLIENT_ID"))
     buildConfigField("String", "ANILIST_CLIENT_ID", oauthBuildValue("ANILIST_CLIENT_ID"))
+    buildConfigField("String", "DISCORD_CLIENT_ID", oauthBuildValue("DISCORD_CLIENT_ID"))
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -85,6 +86,7 @@ secrets {
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
   ignoreList.add("MAL_CLIENT_ID")
   ignoreList.add("ANILIST_CLIENT_ID")
+  ignoreList.add("DISCORD_CLIENT_ID")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -96,6 +98,7 @@ dependencies {
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.browser)
   // implementation(libs.androidx.camera.camera2)
   // implementation(libs.androidx.camera.core)
   // implementation(libs.androidx.camera.lifecycle)

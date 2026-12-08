@@ -9,6 +9,7 @@ import com.example.BuildConfig
 import com.example.data.local.SettingsPreferences
 import com.example.data.local.UserSettings
 import com.example.data.remote.NetworkClient
+import com.example.domain.model.AccountProvider
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.ProviderAuthState
 import com.example.domain.model.ProviderProfile
@@ -29,7 +30,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.Credentials
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -65,6 +65,9 @@ class ProviderSettingsManager(
 
     private val _authStateMap = MutableStateFlow(loadInitialAuthStates())
     val authStateMap: StateFlow<Map<ApiProvider, ProviderAuthState>> = _authStateMap.asStateFlow()
+
+    private val _discordAuthState = MutableStateFlow(loadDiscordAuthState())
+    val discordAuthState: StateFlow<ProviderAuthState> = _discordAuthState.asStateFlow()
 
     suspend fun setActiveProvider(provider: ApiProvider) = settingsPreferences.setActiveProvider(provider)
     suspend fun setPreferredProvider(provider: ApiProvider) = settingsPreferences.setPreferredProvider(provider)
@@ -106,35 +109,38 @@ class ProviderSettingsManager(
         }
     }
 
-    fun getCustomOAuthClientId(provider: ApiProvider): String =
-        prefs.getString("${provider.id}_custom_client_id", null).orEmpty()
-
-    fun saveCustomOAuthClientId(provider: ApiProvider, clientId: String) {
-        val clean = clientId.trim()
-        if (clean.isBlank()) {
-            prefs.edit().remove("${provider.id}_custom_client_id").apply()
-        } else {
-            prefs.edit().putString("${provider.id}_custom_client_id", clean).apply()
-        }
-    }
-
     fun getEffectiveClientId(provider: ApiProvider): String = when (provider) {
-        ApiProvider.ANILIST -> getCustomOAuthClientId(ApiProvider.ANILIST).ifBlank { BuildConfig.ANILIST_CLIENT_ID }
-        ApiProvider.MAL -> getCustomOAuthClientId(ApiProvider.MAL).ifBlank { BuildConfig.MAL_CLIENT_ID }
-        ApiProvider.KITSU -> getCustomOAuthClientId(ApiProvider.KITSU)
+        ApiProvider.ANILIST -> BuildConfig.ANILIST_CLIENT_ID
+        ApiProvider.MAL -> BuildConfig.MAL_CLIENT_ID
+        ApiProvider.KITSU -> ""
     }
 
-    fun hasOAuthClientConfig(provider: ApiProvider): Boolean = getEffectiveClientId(provider).isNotBlank()
+    fun hasDiscordOAuthConfig(): Boolean = BuildConfig.DISCORD_CLIENT_ID.isNotBlank()
+
+    fun signInUnavailableReason(provider: ApiProvider): String? = when (provider) {
+        ApiProvider.ANILIST, ApiProvider.MAL -> if (getEffectiveClientId(provider).isBlank()) {
+            "${provider.displayName} sign-in is not configured in this build."
+        } else {
+            null
+        }
+        ApiProvider.KITSU -> "Kitsu does not offer a third-party OAuth sign-in flow, so it cannot be connected."
+    }
+
+    fun discordSignInUnavailableReason(): String? = if (hasDiscordOAuthConfig()) {
+        null
+    } else {
+        "Discord sign-in is not configured in this build."
+    }
 
     fun getKitsuUsername(): String = prefs.getString("KITSU_username", "").orEmpty()
 
     fun hasMalOfficialConfig(): Boolean =
         getEffectiveClientId(ApiProvider.MAL).isNotBlank() || !getAccessToken(ApiProvider.MAL).isNullOrBlank()
 
-    fun buildAniListOAuthUrl(clientIdOverride: String? = null): String? {
-        val clientId = clientIdOverride?.trim()?.ifBlank { null }
-            ?: getEffectiveClientId(ApiProvider.ANILIST)
-        if (clientId.isBlank()) return null
+    fun buildAniListOAuthUrl(): String? =
+        getEffectiveClientId(ApiProvider.ANILIST).takeIf { it.isNotBlank() }?.let(::buildAniListOAuthUrl)
+
+    internal fun buildAniListOAuthUrl(clientId: String): String {
         val state = generateOAuthState()
         prefs.edit().putString(pendingStateKey(ApiProvider.ANILIST), state).apply()
         return Uri.Builder()
@@ -142,16 +148,17 @@ class ProviderSettingsManager(
             .authority("anilist.co")
             .appendEncodedPath("api/v2/oauth/authorize")
             .appendQueryParameter("client_id", clientId)
+            .appendQueryParameter("redirect_uri", OAUTH_REDIRECT_URI)
             .appendQueryParameter("response_type", "token")
             .appendQueryParameter("state", state)
             .build()
             .toString()
     }
 
-    fun buildMalPkceAuthUrl(clientIdOverride: String? = null): String? {
-        val clientId = clientIdOverride?.trim()?.ifBlank { null }
-            ?: getEffectiveClientId(ApiProvider.MAL)
-        if (clientId.isBlank()) return null
+    fun buildMalPkceAuthUrl(): String? =
+        getEffectiveClientId(ApiProvider.MAL).takeIf { it.isNotBlank() }?.let(::buildMalPkceAuthUrl)
+
+    internal fun buildMalPkceAuthUrl(clientId: String): String {
         val verifier = generatePkceVerifier()
         val challenge = verifier
         val state = generateOAuthState()
@@ -173,40 +180,35 @@ class ProviderSettingsManager(
             .toString()
     }
 
-    fun hasAniListOfficialConfig(): Boolean = getEffectiveClientId(ApiProvider.ANILIST).isNotBlank() || !getAccessToken(ApiProvider.ANILIST).isNullOrBlank()
+    fun buildDiscordOAuthUrl(): String? =
+        BuildConfig.DISCORD_CLIENT_ID.takeIf { it.isNotBlank() }?.let(::buildDiscordOAuthUrl)
 
-    fun buildKitsuPkceAuthUrl(clientIdOverride: String? = null): String? {
-        val clientId = clientIdOverride?.trim()?.ifBlank { null }
-            ?: getEffectiveClientId(ApiProvider.KITSU)
-        if (clientId.isBlank()) return null
+    internal fun buildDiscordOAuthUrl(clientId: String): String {
         val verifier = generatePkceVerifier()
         val challenge = generatePkceChallenge(verifier, "S256")
         val state = generateOAuthState()
         prefs.edit()
-            .putString(pendingVerifierKey(ApiProvider.KITSU), verifier)
-            .putString(pendingStateKey(ApiProvider.KITSU), state)
+            .putString(DISCORD_PENDING_VERIFIER, verifier)
+            .putString(DISCORD_PENDING_STATE, state)
             .apply()
         return Uri.Builder()
             .scheme("https")
-            .authority("kitsu.io")
-            .appendEncodedPath("api/oauth/authorize")
+            .authority("discord.com")
+            .appendEncodedPath("oauth2/authorize")
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("client_id", clientId)
+            .appendQueryParameter("redirect_uri", OAUTH_REDIRECT_URI)
+            .appendQueryParameter("scope", "identify")
+            .appendQueryParameter("state", state)
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("code_challenge_method", "S256")
-            .appendQueryParameter("redirect_uri", OAUTH_REDIRECT_URI)
-            .appendQueryParameter("state", state)
             .build()
             .toString()
     }
 
-    suspend fun handleOAuthRedirect(uri: Uri): Result<ApiProvider> = withContext(Dispatchers.IO) {
+    suspend fun handleOAuthRedirect(uri: Uri): Result<AccountProvider> = withContext(Dispatchers.IO) {
         runCatching {
-            val fragment = uri.fragment.orEmpty()
-            val fragmentParams = fragment.split('&').associate { pair ->
-                val idx = pair.indexOf('=')
-                if (idx > 0) pair.substring(0, idx) to Uri.decode(pair.substring(idx + 1)) else pair to ""
-            }
+            val fragmentParams = parseFragmentParams(uri.fragment.orEmpty())
             val providerError = uri.getQueryParameter("error")
                 ?: fragmentParams["error"]
             if (!providerError.isNullOrBlank()) {
@@ -216,7 +218,7 @@ class ProviderSettingsManager(
             }
 
             // AniList implicit grant returns #access_token=...
-            val rawAccessToken = if (fragment.contains("access_token=")) {
+            val rawAccessToken = if (fragmentParams.containsKey("access_token")) {
                 fragmentParams["access_token"].orEmpty()
             } else {
                 uri.getQueryParameter("access_token").orEmpty()
@@ -237,16 +239,28 @@ class ProviderSettingsManager(
                     userId = profile?.userId,
                 )
                 clearPendingOAuth(ApiProvider.ANILIST)
-                return@runCatching ApiProvider.ANILIST
+                return@runCatching AccountProvider.ANILIST
             }
 
-            // Authorization code redirect (?code=...&state=...) shared by MAL and Kitsu.
             val code = uri.getQueryParameter("code")
             if (!code.isNullOrBlank()) {
                 val state = uri.getQueryParameter("state")
+                if (discordPendingStateMatches(state)) {
+                    validateDiscordIssuer(uri)
+                    validateDiscordState(state)
+                    val verifier = prefs.getString(DISCORD_PENDING_VERIFIER, null)
+                        ?: error("PKCE session expired; please start Discord sign-in again")
+                    val tokenRes = exchangeDiscordCode(code, verifier)
+                    require(tokenRes.access_token.isNotBlank()) { "Discord token exchange failed" }
+                    val profile = fetchDiscordProfile(tokenRes.access_token)
+                        ?: error("Discord profile lookup failed")
+                    saveDiscordToken(tokenRes, profile)
+                    clearPendingDiscord()
+                    return@runCatching AccountProvider.DISCORD
+                }
+
                 val provider = when {
                     pendingStateMatches(ApiProvider.MAL, state) -> ApiProvider.MAL
-                    pendingStateMatches(ApiProvider.KITSU, state) -> ApiProvider.KITSU
                     else -> error("OAuth session expired; please start sign-in again")
                 }
                 validateOAuthState(provider, state, strict = true)
@@ -260,34 +274,30 @@ class ProviderSettingsManager(
                 require(tokenRes.access_token.isNotBlank()) {
                     "${provider.displayName} token exchange failed"
                 }
-                val profile = when (provider) {
-                    ApiProvider.KITSU -> fetchKitsuViewerProfile(tokenRes.access_token)
-                    else -> fetchMalViewerProfile(tokenRes.access_token)
-                }
-                val displayName = profile?.username ?: when (provider) {
-                    ApiProvider.KITSU -> "Kitsu Member"
-                    else -> "MAL User"
-                }
+                val profile = fetchMalViewerProfile(tokenRes.access_token)
                 saveToken(
                     provider = provider,
                     access = tokenRes.access_token,
                     refresh = tokenRes.refresh_token,
                     expiresInSec = tokenRes.expires_in,
-                    username = displayName,
+                    username = profile?.username ?: "MAL User",
                     avatarUrl = profile?.avatarUrl,
                     methodLabel = "OAuth2 PKCE",
                     userId = profile?.userId,
                 )
-                if (provider == ApiProvider.KITSU) {
-                    prefs.edit().putString("KITSU_username", displayName).apply()
-                }
                 clearPendingOAuth(provider)
-                return@runCatching provider
+                return@runCatching AccountProvider.entries.first { it.trackerProvider == provider }
             }
 
             error("Unrecognized OAuth callback")
         }
     }
+
+    private fun parseFragmentParams(fragment: String): Map<String, String> =
+        fragment.split('&').associate { pair ->
+            val idx = pair.indexOf('=')
+            if (idx > 0) pair.substring(0, idx) to Uri.decode(pair.substring(idx + 1)) else pair to ""
+        }
 
     private fun pendingStateMatches(provider: ApiProvider, returnedState: String?): Boolean {
         if (returnedState.isNullOrBlank()) return false
@@ -311,15 +321,59 @@ class ProviderSettingsManager(
             .build()
         val builder = Request.Builder().header("Accept", "application/json")
         when (provider) {
-            ApiProvider.MAL -> builder
-                .url("https://myanimelist.net/v1/oauth2/token")
-                .header("Authorization", Credentials.basic(clientId, ""))
-            ApiProvider.KITSU -> builder
-                .url("https://kitsu.io/api/oauth/token")
-            ApiProvider.ANILIST -> error("AniList uses the implicit grant")
+            ApiProvider.MAL -> builder.url("https://myanimelist.net/v1/oauth2/token")
+            else -> error("${provider.displayName} does not support authorization code sign-in")
         }
         val raw = executeOAuthTokenRequest(builder.post(form).build())
         return decodeTokenResponse(raw, "${provider.displayName} token exchange failed")
+    }
+
+    private fun exchangeDiscordCode(code: String, verifier: String): OAuthTokenResponse {
+        val clientId = BuildConfig.DISCORD_CLIENT_ID
+        require(clientId.isNotBlank()) { "Discord OAuth is not configured for this build" }
+        val form = FormBody.Builder()
+            .add("grant_type", "authorization_code")
+            .add("client_id", clientId)
+            .add("code", code)
+            .add("code_verifier", verifier)
+            .add("redirect_uri", OAUTH_REDIRECT_URI)
+            .build()
+        val request = Request.Builder()
+            .url("https://discord.com/api/oauth2/token")
+            .header("Accept", "application/json")
+            .post(form)
+            .build()
+        val raw = executeOAuthTokenRequest(request)
+        return decodeTokenResponse(raw, "Discord token exchange failed")
+    }
+
+    private fun discordPendingStateMatches(returnedState: String?): Boolean {
+        if (returnedState.isNullOrBlank()) return false
+        val expected = prefs.getString(DISCORD_PENDING_STATE, null)
+        if (expected.isNullOrBlank()) return false
+        return MessageDigest.isEqual(expected.toByteArray(), returnedState.toByteArray())
+    }
+
+    private fun validateDiscordState(returnedState: String?) {
+        val expected = prefs.getString(DISCORD_PENDING_STATE, null)
+            ?: error("OAuth session expired; please start Discord sign-in again")
+        val matches = returnedState != null &&
+            MessageDigest.isEqual(expected.toByteArray(), returnedState.toByteArray())
+        if (!matches) error("OAuth state mismatch; sign-in was rejected for your security")
+    }
+
+    private fun validateDiscordIssuer(uri: Uri) {
+        val issuer = uri.getQueryParameter("iss") ?: return
+        if (issuer != "discord.com" && issuer != "https://discord.com") {
+            error("Unexpected identity provider response")
+        }
+    }
+
+    private fun clearPendingDiscord() {
+        prefs.edit()
+            .remove(DISCORD_PENDING_STATE)
+            .remove(DISCORD_PENDING_VERIFIER)
+            .apply()
     }
 
     private fun validateOAuthState(provider: ApiProvider, returnedState: String?, strict: Boolean) {
@@ -340,80 +394,6 @@ class ProviderSettingsManager(
             .remove(pendingVerifierKey(provider))
             .apply()
     }
-
-    /**
-     * Allows connecting AniList, MyAnimeList, or Kitsu directly using either:
-     * - A pasted callback URL (e.g. flowborn://oauth/callback#access_token=... or ?code=...)
-     * - Or a personal OAuth2 Bearer access token.
-     * Validates live against the provider's identity endpoint before saving.
-     */
-    suspend fun connectWithInput(provider: ApiProvider, rawInput: String): Result<ProviderAuthState> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val clean = rawInput.trim()
-                require(clean.isNotBlank()) { "Paste your token or redirect URL" }
-
-                if (clean.contains("://") || clean.contains("access_token=") || clean.contains("code=")) {
-                    val normalizedUri = if (clean.contains("://")) {
-                        Uri.parse(clean)
-                    } else if (clean.contains("access_token=")) {
-                        Uri.parse("$OAUTH_REDIRECT_URI#${clean.removePrefix("#")}")
-                    } else {
-                        Uri.parse("$OAUTH_REDIRECT_URI?${clean.removePrefix("?")}")
-                    }
-                    handleOAuthRedirect(normalizedUri).getOrThrow()
-                    return@runCatching _authStateMap.value[provider]!!
-                }
-
-                val token = clean.removePrefix("Bearer ").removePrefix("bearer ").trim()
-                when (provider) {
-                    ApiProvider.ANILIST -> {
-                        val profile = fetchAniListViewerProfile(token)
-                            ?: error("AniList rejected this token. Check that it was copied completely.")
-                        saveToken(
-                            provider = ApiProvider.ANILIST,
-                            access = token,
-                            refresh = null,
-                            expiresInSec = 31_536_000L,
-                            username = profile.username,
-                            avatarUrl = profile.avatarUrl,
-                            methodLabel = "AniList Connected",
-                            userId = profile.userId,
-                        )
-                    }
-                    ApiProvider.MAL -> {
-                        val profile = fetchMalViewerProfile(token)
-                            ?: error("MyAnimeList rejected this token.")
-                        saveToken(
-                            provider = ApiProvider.MAL,
-                            access = token,
-                            refresh = null,
-                            expiresInSec = 2_592_000L,
-                            username = profile.username,
-                            avatarUrl = profile.avatarUrl,
-                            methodLabel = "MAL Connected",
-                            userId = profile.userId,
-                        )
-                    }
-                    ApiProvider.KITSU -> {
-                        val profile = fetchKitsuViewerProfile(token)
-                            ?: error("Kitsu rejected this token.")
-                        saveToken(
-                            provider = ApiProvider.KITSU,
-                            access = token,
-                            refresh = null,
-                            expiresInSec = 2_592_000L,
-                            username = profile.username,
-                            avatarUrl = profile.avatarUrl,
-                            methodLabel = "Kitsu Connected",
-                            userId = profile.userId,
-                        )
-                        prefs.edit().putString("KITSU_username", profile.username).apply()
-                    }
-                }
-                _authStateMap.value[provider]!!
-            }
-        }
 
     suspend fun fetchAniListViewerProfile(token: String): ProviderProfile? = withContext(Dispatchers.IO) {
         runCatching {
@@ -479,6 +459,114 @@ class ProviderSettingsManager(
         }.getOrNull()
     }
 
+    suspend fun fetchDiscordProfile(token: String): ProviderProfile? = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url("https://discord.com/api/users/@me")
+                .header("Authorization", "Bearer $token")
+                .header("Accept", "application/json")
+                .get()
+                .build()
+            val (raw, _) = ProviderHttpHelper.executeProviderRequest(httpClient, req, maxRetries = 0)
+            val obj = json.parseToJsonElement(raw).jsonObject
+            val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+            val name = obj["global_name"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.isNotBlank() }
+                ?: obj["username"]?.jsonPrimitive?.contentOrNull
+                ?: "Discord User"
+            val avatarHash = obj["avatar"]?.jsonPrimitive?.contentOrNull
+            val avatarUrl = if (!avatarHash.isNullOrBlank()) {
+                "https://cdn.discordapp.com/avatars/$id/$avatarHash.png?size=128"
+            } else {
+                null
+            }
+            ProviderProfile(id, name, avatarUrl)
+        }.getOrNull()
+    }
+
+    private fun saveDiscordToken(tokenRes: OAuthTokenResponse, profile: ProviderProfile) {
+        val expiresAt = System.currentTimeMillis() + (tokenRes.expires_in * 1000L)
+        prefs.edit()
+            .putString("DISCORD_access", encrypt(tokenRes.access_token))
+            .apply {
+                if (!tokenRes.refresh_token.isNullOrBlank()) {
+                    putString("DISCORD_refresh", encrypt(tokenRes.refresh_token))
+                }
+                putString("DISCORD_user_id", profile.userId)
+                if (!profile.avatarUrl.isNullOrBlank()) putString("DISCORD_avatar", profile.avatarUrl)
+            }
+            .putLong("DISCORD_expires", expiresAt)
+            .putString("DISCORD_user", profile.username)
+            .apply()
+        _discordAuthState.value = ProviderAuthState(
+            isAuthenticated = true,
+            username = profile.username,
+            avatarUrl = profile.avatarUrl,
+            expiresAtMs = expiresAt,
+            authMethodLabel = "OAuth2 PKCE",
+        )
+    }
+
+    private fun loadDiscordAuthState(): ProviderAuthState {
+        val hasSession = !decrypt(prefs.getString("DISCORD_access", null)).isNullOrBlank() ||
+            !decrypt(prefs.getString("DISCORD_refresh", null)).isNullOrBlank()
+        return if (hasSession) {
+            ProviderAuthState(
+                isAuthenticated = true,
+                username = prefs.getString("DISCORD_user", null)?.takeIf { it.isNotBlank() } ?: "Discord User",
+                avatarUrl = prefs.getString("DISCORD_avatar", null),
+                expiresAtMs = prefs.getLong("DISCORD_expires", 0L),
+                authMethodLabel = "OAuth2 PKCE",
+            )
+        } else {
+            ProviderAuthState(isAuthenticated = false, authMethodLabel = "Not connected")
+        }
+    }
+
+    suspend fun refreshDiscordTokenIfNeeded(): Boolean = withContext(Dispatchers.IO) {
+        val refresh = decrypt(prefs.getString("DISCORD_refresh", null)) ?: return@withContext false
+        val clientId = BuildConfig.DISCORD_CLIENT_ID
+        if (clientId.isBlank()) return@withContext false
+        runCatching {
+            val form = FormBody.Builder()
+                .add("grant_type", "refresh_token")
+                .add("refresh_token", refresh)
+                .add("client_id", clientId)
+                .build()
+            val req = Request.Builder()
+                .url("https://discord.com/api/oauth2/token")
+                .header("Accept", "application/json")
+                .post(form)
+                .build()
+            val raw = executeOAuthTokenRequest(req)
+            val res = decodeTokenResponse(raw, "Discord session refresh failed")
+            if (res.access_token.isNotBlank()) {
+                val profile = ProviderProfile(
+                    userId = prefs.getString("DISCORD_user_id", null).orEmpty(),
+                    username = prefs.getString("DISCORD_user", null).orEmpty().ifBlank { "Discord User" },
+                    avatarUrl = prefs.getString("DISCORD_avatar", null),
+                )
+                saveDiscordToken(res.copy(refresh_token = res.refresh_token ?: refresh), profile)
+                true
+            } else false
+        }.getOrDefault(false)
+    }
+
+    fun disconnectDiscord() {
+        prefs.edit()
+            .remove("DISCORD_access")
+            .remove("DISCORD_refresh")
+            .remove("DISCORD_expires")
+            .remove("DISCORD_user")
+            .remove("DISCORD_user_id")
+            .remove("DISCORD_avatar")
+            .remove(DISCORD_PENDING_STATE)
+            .remove(DISCORD_PENDING_VERIFIER)
+            .apply()
+        _discordAuthState.value = ProviderAuthState(isAuthenticated = false, authMethodLabel = "Not connected")
+    }
+
+
     suspend fun refreshKitsuTokenIfNeeded(): Boolean = withContext(Dispatchers.IO) {
         val refresh = decrypt(prefs.getString("KITSU_refresh", null)) ?: return@withContext false
         val clientId = getEffectiveClientId(ApiProvider.KITSU)
@@ -523,7 +611,6 @@ class ProviderSettingsManager(
                 .build()
             val req = Request.Builder()
                 .url("https://myanimelist.net/v1/oauth2/token")
-                .header("Authorization", Credentials.basic(clientId, ""))
                 .header("Accept", "application/json")
                 .post(form)
                 .build()
@@ -734,5 +821,7 @@ class ProviderSettingsManager(
     companion object {
         const val OAUTH_REDIRECT_URI = "flowborn://oauth/callback"
         private const val KEY_ALIAS = "flowborn_oauth_aes_key"
+        private const val DISCORD_PENDING_STATE = "DISCORD_pending_state"
+        private const val DISCORD_PENDING_VERIFIER = "DISCORD_pending_verifier"
     }
 }

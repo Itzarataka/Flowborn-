@@ -43,8 +43,21 @@ enum class ApiProvider(
     }
 }
 
-enum class ProviderConnectionStatus(val label: String) {
-    ONLINE("ONLINE"),
+enum class AccountProvider(
+    val id: String,
+    val displayName: String,
+    val trackerProvider: ApiProvider?,
+) {
+    ANILIST("ANILIST", "AniList", ApiProvider.ANILIST),
+    MAL("MAL", "MyAnimeList", ApiProvider.MAL),
+    KITSU("KITSU", "Kitsu", ApiProvider.KITSU),
+    DISCORD("DISCORD", "Discord", null),
+    ;
+
+    val isTracker: Boolean get() = trackerProvider != null
+}
+
+enum class ProviderConnectionStatus(val label: String) {    ONLINE("ONLINE"),
     SLOW("SLOW"),
     OFFLINE("OFFLINE"),
 }

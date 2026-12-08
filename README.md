@@ -83,6 +83,7 @@ Provider client IDs are public app identifiers, not secrets. Set them before bui
 ```bash
 export MAL_CLIENT_ID=your-mal-client-id
 export ANILIST_CLIENT_ID=your-anilist-client-id
+export DISCORD_CLIENT_ID=your-discord-client-id
 ```
 
 Register this redirect URI with each provider:
@@ -90,6 +91,10 @@ Register this redirect URI with each provider:
 ```text
 flowborn://oauth/callback
 ```
+
+Flowborn opens each provider's official authorization page in a Custom Tab. AniList uses its official implicit grant, MyAnimeList uses Authorization Code with PKCE (plain, public client), and Discord uses Authorization Code with PKCE (S256, `identify` scope). No client secret is embedded in the APK and users are never asked for tokens.
+
+Kitsu does not currently expose a third-party authorization-code or PKCE flow. Its only user token grant requires collecting credentials directly, so Flowborn does not offer a Kitsu connect flow rather than using an insecure workaround.
 
 ## Verification
 

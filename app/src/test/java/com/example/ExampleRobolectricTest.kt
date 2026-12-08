@@ -61,7 +61,31 @@ class ExampleRobolectricTest {
         val parsed = Uri.parse(url)
         assertEquals("anilist-client", parsed.getQueryParameter("client_id"))
         assertEquals("token", parsed.getQueryParameter("response_type"))
+        assertEquals(ProviderSettingsManager.OAUTH_REDIRECT_URI, parsed.getQueryParameter("redirect_uri"))
         assertTrue((parsed.getQueryParameter("state")?.length ?: 0) >= 43)
+    }
+
+    @Test
+    fun `discord oauth uses s256 pkce and identify scope`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = ProviderSettingsManager(context, SettingsPreferences(context), OkHttpClient())
+        val url = manager.buildDiscordOAuthUrl("discord-client")
+        assertNotNull(url)
+        val parsed = Uri.parse(url)
+        assertEquals("discord-client", parsed.getQueryParameter("client_id"))
+        assertEquals("code", parsed.getQueryParameter("response_type"))
+        assertEquals("identify", parsed.getQueryParameter("scope"))
+        assertEquals("S256", parsed.getQueryParameter("code_challenge_method"))
+        assertEquals(43, parsed.getQueryParameter("code_challenge")?.length)
+        assertEquals(ProviderSettingsManager.OAUTH_REDIRECT_URI, parsed.getQueryParameter("redirect_uri"))
+        assertTrue((parsed.getQueryParameter("state")?.length ?: 0) >= 43)
+    }
+
+    @Test
+    fun `kitsu reports unsupported third party sign in`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = ProviderSettingsManager(context, SettingsPreferences(context), OkHttpClient())
+        assertNotNull(manager.signInUnavailableReason(ApiProvider.KITSU))
     }
 
     @Test

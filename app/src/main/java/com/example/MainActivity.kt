@@ -163,15 +163,17 @@ class MainActivity : ComponentActivity() {
         if (uri.scheme == "flowborn" && uri.host == "oauth") {
             lifecycleScope.launch {
                 container.providerSettingsManager.handleOAuthRedirect(uri)
-                    .onSuccess { provider ->
+                    .onSuccess { account ->
                         container.apiProviderManager.postToast(
-                            "Connected ${provider.displayName} account — syncing library…",
+                            "Connected ${account.displayName} account${if (account.isTracker) " — syncing library…" else ""}",
                             isError = false,
                         )
-                        container.trackerSyncManager.syncBidirectional(pushLocal = true)
-                            .onSuccess { summary ->
-                                container.apiProviderManager.postToast(summary, isError = false)
-                            }
+                        if (account.isTracker) {
+                            container.trackerSyncManager.syncBidirectional(pushLocal = true)
+                                .onSuccess { summary ->
+                                    container.apiProviderManager.postToast(summary, isError = false)
+                                }
+                        }
                     }
                     .onFailure { err ->
                         container.apiProviderManager.postToast(

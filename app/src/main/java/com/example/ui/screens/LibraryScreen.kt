@@ -62,11 +62,12 @@ import com.example.data.local.LibraryEntity
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.MediaKind
 import com.example.domain.model.ReadingStatus
-import com.example.ui.components.ConnectTrackerDialog
+import com.example.ui.components.AccountConnectDialog
 import com.example.ui.components.EmptyOrRetryCard
 import com.example.ui.components.KindBadge
 import com.example.ui.components.ProviderSwitcherToolbarButton
 import com.example.ui.components.brandAccent
+import com.example.ui.components.ProviderLogoMark
 import com.example.ui.theme.LocalFlowbornColors
 import com.example.ui.theme.Mint
 
@@ -79,7 +80,6 @@ fun LibraryScreen(
     onOpenProviderSwitcher: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val isConnecting by viewModel.isConnectingTracker.collectAsStateWithLifecycle()
     val colors = LocalFlowbornColors.current
     val providerAccent by animateColorAsState(
         targetValue = state.activeProvider.brandAccent(),
@@ -430,13 +430,14 @@ fun LibraryScreen(
     }
 
     connectDialogProvider?.let { provider ->
-        ConnectTrackerDialog(
-            provider = provider,
-            initialClientId = viewModel.getCustomClientId(provider),
-            isOAuthConfigured = viewModel.hasOAuthClientConfig(provider),
-            builtInOAuthUrl = { override -> viewModel.buildOAuthUrl(provider, override) },
-            isBusy = isConnecting,
-            onSaveClientId = { cid -> viewModel.saveCustomClientId(provider, cid) },
+        AccountConnectDialog(
+            accountName = provider.displayName,
+            accountId = provider.id,
+            accent = provider.brandAccent(),
+            logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
+            unavailableReason = viewModel.signInUnavailableReason(provider),
+            buildAuthUrl = { viewModel.buildOAuthUrl(provider) },
+            onLaunched = { connectDialogProvider = null },
             onDismiss = { connectDialogProvider = null },
         )
     }
