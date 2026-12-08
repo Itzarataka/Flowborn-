@@ -46,8 +46,20 @@ class ReaderSettingsTest {
 
     @Test
     fun legacyReaderModeFollowsDirectionAndLayout() {
-        assertEquals(ReaderMode.RTL_MANGA, ReaderSettings(direction = ReaderDirection.RIGHT_TO_LEFT).toLegacyReaderMode())
-        assertEquals(ReaderMode.LTR_PAGED, ReaderSettings(direction = ReaderDirection.LEFT_TO_RIGHT).toLegacyReaderMode())
+        assertEquals(
+            ReaderMode.RTL_MANGA,
+            ReaderSettings(
+                direction = ReaderDirection.RIGHT_TO_LEFT,
+                layout = ReaderLayout.VERTICAL_PAGE,
+            ).toLegacyReaderMode(),
+        )
+        assertEquals(
+            ReaderMode.LTR_PAGED,
+            ReaderSettings(
+                direction = ReaderDirection.LEFT_TO_RIGHT,
+                layout = ReaderLayout.VERTICAL_PAGE,
+            ).toLegacyReaderMode(),
+        )
         assertEquals(
             ReaderMode.LTR_PAGED,
             ReaderSettings(
@@ -59,6 +71,17 @@ class ReaderSettingsTest {
             ReaderMode.WEBTOON,
             ReaderSettings(
                 direction = ReaderDirection.TOP_TO_BOTTOM,
+                layout = ReaderLayout.CONTINUOUS_STRIP,
+            ).toLegacyReaderMode(),
+        )
+    }
+
+    @Test
+    fun continuousStripStaysWebtoonEvenWithPagedDirection() {
+        assertEquals(
+            ReaderMode.WEBTOON,
+            ReaderSettings(
+                direction = ReaderDirection.RIGHT_TO_LEFT,
                 layout = ReaderLayout.CONTINUOUS_STRIP,
             ).toLegacyReaderMode(),
         )

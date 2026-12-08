@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import coil.Coil
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
+import coil.size.Dimension
+import coil.size.Size
+import com.example.domain.model.DualPageMode
+import com.example.domain.model.ReaderDirection
+import com.example.domain.model.ReaderLayout
 import com.example.ui.components.FlowbornIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -23,6 +33,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,13 +77,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -88,6 +108,7 @@ import com.example.R
 import com.example.domain.model.NovelReaderTheme
 import com.example.domain.model.ReaderContentType
 import com.example.domain.model.ReaderMode
+import com.example.domain.model.ReaderSettings
 import com.example.ui.components.KindBadge
 import com.example.ui.components.rememberReducedMotionEnabled
 import com.example.ui.theme.LocalFlowbornColors
@@ -141,10 +162,86 @@ fun ReaderScreen(
 
     val canvasBackground = if (state.contentType == ReaderContentType.NOVEL_TEXT) novelBg else Color.Black
 
+    val stripLayout = readerSettings.layout == ReaderLayout.CONTINUOUS_STRIP
+    val dualPage = readerSettings.layout == ReaderLayout.DUAL_PAGE &&
+        readerSettings.dualPage != DualPageMode.NONE
+    val reversePaged = readerSettings.direction == ReaderDirection.RIGHT_TO_LEFT
+    val reverseVertical = readerSettings.direction == ReaderDirection.BOTTOM_TO_TOP
+    val visiblePages = remember(state.pageUrls, readerSettings.skipJpeg) {
+        if (readerSettings.skipJpeg) state.pageUrls.filterNot { isJpegUrl(it) } else state.pageUrls
+    }
+
+    val context = LocalContext.current
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    LaunchedEffect(state.currentPageIndex, visiblePages, readerSettings.trueColors, readerSettings.imageQuality) {
+        if (visiblePages.isEmpty()) return@LaunchedEffect
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        if (screenWidth <= 0) return@LaunchedEffect
+        val widthPx = (screenWidth * readerSettings.imageQuality.coerceIn(10, 100) / 100f)
+            .toInt()
+            .coerceAtLeast(1)
+        val requestSize = Size(Dimension.Pixels(widthPx), Dimension.Undefined)
+        val bitmapConfig = if (readerSettings.trueColors) {
+            Bitmap.Config.ARGB_8888
+        } else {
+            Bitmap.Config.RGB_565
+        }
+        val loader = Coil.imageLoader(context)
+        val start = state.currentPageIndex
+        buildList {
+            add(start - 1)
+            addAll((start + 1)..(start + 3))
+        }
+            .filter { it in visiblePages.indices }
+            .forEach { index ->
+                loader.enqueue(
+                    ImageRequest.Builder(context)
+                        .data(visiblePages[index])
+                        .size(requestSize)
+                        .allowRgb565(!readerSettings.trueColors)
+                        .bitmapConfig(bitmapConfig)
+                        .build()
+                )
+            }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(canvasBackground)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (!readerSettings.volumeButtons || event.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    val delta = when (event.key) {
+                        Key.VolumeUp -> 1
+                        Key.VolumeDown -> -1
+                        else -> 0
+                    }
+                    if (delta == 0) {
+                        false
+                    } else {
+                        val total = if (state.contentType == ReaderContentType.NOVEL_TEXT) {
+                            state.novelParagraphs.size
+                        } else {
+                            state.pageUrls.size
+                        }
+                        val next = state.currentPageIndex + delta
+                        when {
+                            next in 0 until total -> viewModel.requestPage(next)
+                            readerSettings.overScrollChapter && delta > 0 -> viewModel.openNextChapter()
+                            readerSettings.overScrollChapter && delta < 0 -> viewModel.openPreviousChapter()
+                        }
+                        true
+                    }
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -301,6 +398,9 @@ fun ReaderScreen(
                                     pageNumber = idx + 1,
                                     contentScale = ContentScale.FillWidth,
                                     manualZoom = false,
+                                    trueColors = false,
+                                    reserveAspectRatio = true,
+                                    imageQuality = readerSettings.imageQuality,
                                     modifier = Modifier
                                         .widthIn(max = 640.dp)
                                         .fillMaxWidth()
@@ -358,35 +458,49 @@ fun ReaderScreen(
                 }
             }
 
-            state.readerMode == ReaderMode.WEBTOON -> {
+            stripLayout -> {
                 key(state.currentChapter?.id, state.activeSourceId) {
                     val startIdx = state.initialScrollIndex.coerceIn(
                         0,
-                        (state.pageUrls.size - 1).coerceAtLeast(0),
+                        (visiblePages.size - 1).coerceAtLeast(0),
                     )
                     val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIdx)
                     LaunchedEffect(listState.firstVisibleItemIndex) {
                         viewModel.onPageVisible(listState.firstVisibleItemIndex)
                     }
+                    LaunchedEffect(state.pageRequest) {
+                        val requested = state.pageRequest ?: return@LaunchedEffect
+                        if (visiblePages.isNotEmpty()) {
+                            listState.animateScrollToItem(
+                                requested.coerceIn(0, visiblePages.lastIndex),
+                            )
+                        }
+                        viewModel.onPageRequestHandled()
+                    }
+                    val stripScale = when {
+                        readerSettings.cropBorders -> ContentScale.Crop
+                        readerSettings.horizontalSize -> ContentScale.FillWidth
+                        else -> ContentScale.Fit
+                    }
                     LazyColumn(
                         state = listState,
-                        verticalArrangement = if (readerSettings.spacedPages) {
-                            Arrangement.spacedBy(8.dp)
-                        } else {
-                            Arrangement.Top
+                        reverseLayout = reverseVertical,
+                        verticalArrangement = when {
+                            readerSettings.wrapImages -> Arrangement.Top
+                            readerSettings.spacedPages -> Arrangement.spacedBy(8.dp)
+                            else -> Arrangement.Top
                         },
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        itemsIndexed(state.pageUrls, key = { idx, url -> "${idx}_$url" }) { idx, url ->
+                        itemsIndexed(visiblePages, key = { idx, url -> "${idx}_$url" }) { idx, url ->
                             ReaderPageImage(
                                 url = url,
                                 pageNumber = idx + 1,
-                                contentScale = if (readerSettings.cropBorders) {
-                                    ContentScale.Crop
-                                } else {
-                                    ContentScale.FillWidth
-                                },
+                                contentScale = stripScale,
                                 manualZoom = readerSettings.manualZoom,
+                                trueColors = readerSettings.trueColors,
+                                reserveAspectRatio = stripScale != ContentScale.Crop,
+                                imageQuality = readerSettings.imageQuality,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -396,33 +510,86 @@ fun ReaderScreen(
 
             else -> {
                 key(state.currentChapter?.id, state.activeSourceId) {
-                    val startPage = state.initialScrollIndex.coerceIn(
-                        0,
-                        (state.pageUrls.size - 1).coerceAtLeast(0),
-                    )
+                    val pagesPerSpread = if (dualPage) 2 else 1
+                    val spreadCount =
+                        ((visiblePages.size + pagesPerSpread - 1) / pagesPerSpread).coerceAtLeast(0)
+                    val startSpread = (state.initialScrollIndex / pagesPerSpread)
+                        .coerceIn(0, (spreadCount - 1).coerceAtLeast(0))
                     val pagerState = rememberPagerState(
-                        initialPage = startPage,
-                        pageCount = { state.pageUrls.size },
+                        initialPage = startSpread,
+                        pageCount = { spreadCount },
                     )
                     LaunchedEffect(pagerState.currentPage) {
-                        viewModel.onPageVisible(pagerState.currentPage)
+                        viewModel.onPageVisible(pagerState.currentPage * pagesPerSpread)
+                    }
+                    LaunchedEffect(state.pageRequest) {
+                        val requested = state.pageRequest ?: return@LaunchedEffect
+                        if (spreadCount > 0) {
+                            pagerState.animateScrollToPage(
+                                (requested / pagesPerSpread).coerceIn(0, spreadCount - 1),
+                            )
+                        }
+                        viewModel.onPageRequestHandled()
                     }
                     HorizontalPager(
                         state = pagerState,
-                        reverseLayout = state.readerMode == ReaderMode.RTL_MANGA,
+                        reverseLayout = reversePaged,
                         modifier = Modifier.fillMaxSize(),
-                    ) { page ->
-                        ReaderPageImage(
-                            url = state.pageUrls[page],
-                            pageNumber = page + 1,
-                            contentScale = if (readerSettings.cropBorders) {
-                                ContentScale.Crop
-                            } else {
-                                ContentScale.Fit
-                            },
-                            manualZoom = readerSettings.manualZoom,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    ) { spread ->
+                        if (dualPage) {
+                            val first = spread * 2
+                            val order = if (reversePaged) intArrayOf(1, 0) else intArrayOf(0, 1)
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = if (readerSettings.dualPage == DualPageMode.OPEN_BOOK) {
+                                    Arrangement.spacedBy(4.dp)
+                                } else {
+                                    Arrangement.Center
+                                },
+                            ) {
+                                order.forEach { offset ->
+                                    val index = first + offset
+                                    if (index in visiblePages.indices) {
+                                        ReaderPageImage(
+                                            url = visiblePages[index],
+                                            pageNumber = index + 1,
+                                            contentScale = if (readerSettings.cropBorders) {
+                                                ContentScale.Crop
+                                            } else {
+                                                ContentScale.Fit
+                                            },
+                                            manualZoom = readerSettings.manualZoom,
+                                            trueColors = readerSettings.trueColors,
+                                            reserveAspectRatio = false,
+                                            imageQuality = readerSettings.imageQuality,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight(),
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        } else {
+                            val index = spread
+                            if (index in visiblePages.indices) {
+                                ReaderPageImage(
+                                    url = visiblePages[index],
+                                    pageNumber = index + 1,
+                                    contentScale = if (readerSettings.cropBorders) {
+                                        ContentScale.Crop
+                                    } else {
+                                        ContentScale.Fit
+                                    },
+                                    manualZoom = readerSettings.manualZoom,
+                                    trueColors = readerSettings.trueColors,
+                                    reserveAspectRatio = false,
+                                    imageQuality = readerSettings.imageQuality,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -854,6 +1021,9 @@ private fun ReaderPageImage(
     pageNumber: Int,
     contentScale: ContentScale,
     manualZoom: Boolean,
+    trueColors: Boolean,
+    reserveAspectRatio: Boolean,
+    imageQuality: Int,
     modifier: Modifier = Modifier,
 ) {
     if (!manualZoom) {
@@ -861,6 +1031,9 @@ private fun ReaderPageImage(
             url = url,
             pageNumber = pageNumber,
             contentScale = contentScale,
+            trueColors = trueColors,
+            reserveAspectRatio = reserveAspectRatio,
+            imageQuality = imageQuality,
             modifier = modifier,
         )
         return
@@ -963,6 +1136,9 @@ private fun ReaderPageImage(
             url = url,
             pageNumber = pageNumber,
             contentScale = contentScale,
+            trueColors = trueColors,
+            reserveAspectRatio = reserveAspectRatio,
+            imageQuality = imageQuality,
             modifier = modifier.graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -978,43 +1154,91 @@ private fun ReaderPageImageContent(
     url: String,
     pageNumber: Int,
     contentScale: ContentScale,
+    trueColors: Boolean,
+    reserveAspectRatio: Boolean,
+    imageQuality: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalFlowbornColors.current
-    SubcomposeAsyncImage(
-        model = url,
-        contentDescription = "Page $pageNumber",
-        contentScale = contentScale,
-        loading = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(340.dp)
-                    .background(colors.ink),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(
-                    color = colors.accent,
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.dp,
-                )
-            }
-        },
-        error = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-                    .background(colors.inkRaised),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Page $pageNumber failed to decode • Try Switch Source",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.mistMuted,
-                )
-            }
-        },
-        modifier = modifier,
-    )
+    val context = LocalContext.current
+    var retryKey by remember(url) { mutableStateOf(0) }
+    var aspectRatio by remember(url) { mutableStateOf<Float?>(null) }
+    val reservedModifier = if (reserveAspectRatio) {
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio((aspectRatio ?: 0.7f).coerceIn(0.2f, 2.5f))
+    } else {
+        Modifier
+    }
+    val bitmapConfig = if (trueColors) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
+    val decodedWidth = remember(imageQuality, context) {
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        (screenWidth * imageQuality.coerceIn(ReaderSettings.MIN_QUALITY, ReaderSettings.MAX_QUALITY) / 100f)
+            .toInt()
+            .coerceAtLeast(1)
+    }
+
+    key(retryKey) {
+        SubcomposeAsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(url)
+                .size(Size(Dimension.Pixels(decodedWidth), Dimension.Undefined))
+                .crossfade(true)
+                .allowRgb565(!trueColors)
+                .bitmapConfig(bitmapConfig)
+                .build(),
+            contentDescription = "Page $pageNumber",
+            contentScale = contentScale,
+            onSuccess = { success ->
+                val size = success.painter.intrinsicSize
+                if (size.width > 0f && size.height > 0f) {
+                    aspectRatio = size.width / size.height
+                }
+            },
+            loading = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(colors.ink),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        color = colors.accent,
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                    )
+                }
+            },
+            error = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(colors.inkRaised)
+                        .clickable { retryKey += 1 }
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "Page $pageNumber failed to load",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.mist,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Tap to retry",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.accent,
+                    )
+                }
+            },
+            modifier = modifier.then(reservedModifier),
+        )
+    }
+}
+
+private fun isJpegUrl(url: String): Boolean {
+    val path = url.substringBefore('?').lowercase()
+    return path.endsWith(".jpg") || path.endsWith(".jpeg")
 }

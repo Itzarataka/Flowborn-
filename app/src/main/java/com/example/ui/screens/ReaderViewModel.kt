@@ -46,6 +46,7 @@ data class ReaderUiState(
     val novelSerif: Boolean = true,
     val novelTheme: NovelReaderTheme = NovelReaderTheme.DARK,
     val readerSettings: ReaderSettings = ReaderSettings(),
+    val pageRequest: Int? = null,
     val activeSourceId: String = MultiSourceMangaRepository.SOURCE_MANGADEX,
     val activeSourceName: String = "MangaDex",
     val nativeSources: List<SourceExtension> = emptyList(),
@@ -115,7 +116,7 @@ class ReaderViewModel(
                 _uiState.update {
                     it.copy(
                         readerSettings = settings.reader,
-                        readerMode = settings.readerMode,
+                        readerMode = settings.reader.toLegacyReaderMode(),
                         dataSaver = settings.dataSaver,
                         novelFontSizeSp = settings.novelFontSizeSp,
                         novelSerif = settings.novelSerif,
@@ -179,7 +180,7 @@ class ReaderViewModel(
             val settings = settingsPreferences.settingsFlow.first()
             _uiState.update {
                 it.copy(
-                    readerMode = settings.readerMode,
+                    readerMode = settings.reader.toLegacyReaderMode(),
                     dataSaver = settings.dataSaver,
                     novelFontSizeSp = settings.novelFontSizeSp,
                     novelSerif = settings.novelSerif,
@@ -362,6 +363,14 @@ class ReaderViewModel(
         viewModelScope.launch { settingsPreferences.setNovelTheme(theme) }
     }
 
+    fun requestPage(index: Int) {
+        _uiState.update { it.copy(pageRequest = index.coerceAtLeast(0)) }
+    }
+
+    fun onPageRequestHandled() {
+        _uiState.update { it.copy(pageRequest = null) }
+    }
+
     fun onPageVisible(index: Int) {
         val state = _uiState.value
         val ch = state.currentChapter ?: return
@@ -399,7 +408,7 @@ class ReaderViewModel(
         if (ch == null) {
             initializeReader(targetSourceId = _uiState.value.activeSourceId)
         } else {
-            viewModelScope.launch { loadChapter(ch, _uiState.value.dataSaver, allowSourceFallback = true, restorePageIndex = 0) }
+            viewModelScope.launch { loadChapter(ch, _uiState.value.dataSaver, allowSourceFallback = true, restorePageIndex = _uiState.value.currentPageIndex) }
         }
     }
 

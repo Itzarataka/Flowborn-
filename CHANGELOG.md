@@ -2,6 +2,14 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.1.0-beta-7 - 2026-12-08
+
+### Added / Upgraded
+
+- Completely rebuilt and repaired the manga reader engine: fully wired all `ReaderSettings` (layouts, directions, dual-page open book spreads, true-colors config, image quality downsampling, spaced pages, wrap images, and skip-JPEG filtering).
+- Added robust image loading states with aspect-ratio reservation, interactive tap-to-retry error handling, and intelligent background preloading of adjacent pages.
+- Added volume button page navigation support with over-scroll chapter transitions.
+
 ## v1.1.0-beta-6 - 2026-12-08
 
 ### Changed

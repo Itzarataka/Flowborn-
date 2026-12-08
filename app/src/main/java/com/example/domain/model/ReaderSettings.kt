@@ -73,11 +73,14 @@ data class ReaderSettings(
         imageQuality = ((imageQuality / 5f).toInt() * 5).coerceIn(10, 100),
     )
 
-    fun toLegacyReaderMode(): ReaderMode = when {
-        direction == ReaderDirection.RIGHT_TO_LEFT -> ReaderMode.RTL_MANGA
-        direction == ReaderDirection.LEFT_TO_RIGHT -> ReaderMode.LTR_PAGED
-        layout == ReaderLayout.DUAL_PAGE -> ReaderMode.LTR_PAGED
-        else -> ReaderMode.WEBTOON
+    fun toLegacyReaderMode(): ReaderMode = when (layout) {
+        ReaderLayout.CONTINUOUS_STRIP -> ReaderMode.WEBTOON
+        ReaderLayout.VERTICAL_PAGE,
+        ReaderLayout.DUAL_PAGE -> if (direction == ReaderDirection.RIGHT_TO_LEFT) {
+            ReaderMode.RTL_MANGA
+        } else {
+            ReaderMode.LTR_PAGED
+        }
     }
 
     companion object {
