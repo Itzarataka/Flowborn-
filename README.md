@@ -23,10 +23,6 @@ The app supports AniList, MyAnimeList, and Kitsu, with configurable data provide
 - Trailers and related-title discovery
 - Dark, light, AMOLED, and selectable accent themes
 
-## Screenshots
-
-Screenshots and promotional previews are available in the [Releases](https://github.com/Itzarataka/Flowborn-/releases) section.
-
 ## Download
 
 Download the latest APK from the [Releases page](https://github.com/Itzarataka/Flowborn-/releases).
