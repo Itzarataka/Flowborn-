@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.BuildConfig
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.ProviderAuthState
 import com.example.domain.model.ProviderConnectionStatus
@@ -648,6 +649,45 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         ) {
                             Text("Clear History", color = colors.coral)
+                        }
+                    }
+                }
+
+                item {
+                    SettingsSection(
+                        eyebrow = "Flowborn",
+                        title = "About",
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Flowborn is a focused reading companion for manga, manhwa, manhua, and light novels.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.mist,
+                            )
+                            Text(
+                                text = "Discover titles, organize your library, track reading progress, and switch between connected services in one place.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.mistMuted,
+                            )
+                            HorizontalDivider(
+                                color = colors.mist.copy(alpha = 0.08f),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "Version",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.mistMuted,
+                                )
+                                Text(
+                                    text = BuildConfig.VERSION_NAME,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.mist,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }

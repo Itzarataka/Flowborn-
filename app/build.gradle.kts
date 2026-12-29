@@ -29,8 +29,7 @@ android {
     buildConfigField("String", "DISCORD_CLIENT_ID", oauthBuildValue("DISCORD_CLIENT_ID"))
   }
 
-  // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
+  // Keep the signing configurations available for local and CI builds.
   signingConfigs {
     create("release") {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/release-upload-key.jks"
@@ -53,13 +52,11 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
+      // Use a debug signing key so local release builds remain installable.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
     debug {
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
+      // Use the local debug signing key.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
@@ -117,7 +114,6 @@ dependencies {
   implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
-  // implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.auth)
   implementation(libs.androidx.credentials)
