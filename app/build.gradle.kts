@@ -5,8 +5,10 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
 }
 
-fun oauthBuildValue(name: String, default: String = ""): String =
-  "\"" + (System.getenv(name) ?: default).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+fun oauthBuildValue(name: String, default: String = ""): String {
+  val value = System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() } ?: default
+  return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
 
 android {
   namespace = "com.example"

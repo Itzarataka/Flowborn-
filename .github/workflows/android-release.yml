@@ -65,8 +65,6 @@ jobs:
       - name: Build release APK
         env:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-          ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
-          MAL_CLIENT_ID: ${{ vars.MAL_CLIENT_ID }}
           KITSU_CLIENT_ID: ${{ vars.KITSU_CLIENT_ID }}
           KITSU_CLIENT_SECRET: ${{ vars.KITSU_CLIENT_SECRET }}
         run: ./gradlew :app:assembleRelease --stacktrace
