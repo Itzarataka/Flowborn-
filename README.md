@@ -1,43 +1,33 @@
 # Flowborn
 
-**Discover. Organize. Read.**
-
-Flowborn is an Android reading companion for manga, manhwa, manhua, and light novels. It brings provider discovery, library tracking, configurable reading modes, and a polished dark-first interface into one focused experience.
-
-## Overview
-
-Flowborn connects catalog and tracker services so readers can discover titles, save progress, and continue reading across different formats.
-
-The app supports AniList, MyAnimeList, and Kitsu, with configurable data providers, offline-resilient catalog caching, chapter history, and direct account synchronization.
-
-## Core Features
-
-- Unified discovery across manga, manhwa, manhua, and light novels
-- Provider and metadata switching without losing the reading context
-- Configurable chapter reader with multiple layouts, page fit, and pinch-to-zoom
-- Dedicated light-novel reader with appearance and reading preferences
-- Library organization, reading status, and chapter history
-- AniList, MyAnimeList, and Kitsu account connections
-- Two-way tracker synchronization
-- Cached browsing for faster startup and reduced network usage
-- Trailers and related-title discovery
-- Dark, light, AMOLED, and selectable accent themes
+A clean, modern manga, manhwa and webtoon reader for Android. Flowborn provides a fast chapter reader, light-novel reader, library tracking, and offline-resilient caching, all in a dark-first visual system.
 
 ## Download
 
-Download the latest APK from the [Releases page](https://github.com/Itzarataka/Flowborn-/releases).
+Download the latest build from the [Releases page](https://github.com/Itzarataka/Flowborn-/releases).
 
-Release assets use the name `Flowborn-release.apk`. These are signed, optimized release builds. For beta releases, select the newest `v*-beta*` tag directly from the Releases page.
+Release assets use the name `Flowborn-release.apk`. These are optimized release builds, not debug builds. If the newest release is marked as a pre-release, open that tag from the Releases page to download it.
 
-## Development
+> The GitHub `latest` download shortcut only resolves to the newest non-prerelease. While Flowborn is in beta, use the Releases page and choose the newest `v*-beta*` tag.
 
-### Requirements
+## Features
+
+- Browse and search manga, manhwa, manhua, and light novels across multiple providers.
+- Switch metadata providers without losing your place.
+- Read chapters with configurable reading modes, page fit, and pinch-to-zoom.
+- Read light novels in the built-in prose reader with reader settings.
+- Save titles, track reading status, and resume from chapter history.
+- Connect tracker accounts and sync library progress.
+- Cache catalog data for fast startup and offline-resilient browsing.
+- Use dark or light appearance with selectable accent themes.
+
+## Build from Source
+
+Requirements:
 
 - JDK 17
-- Android SDK Platform 36 and Build Tools 36.0.0
-- Android 7.0 (API 24) or newer for an emulator or device
-
-### Build
+- Android SDK with platform 36 and build-tools 36.0.0
+- A device or emulator running Android 7.0 (API 24) or newer
 
 ```bash
 export ANDROID_SDK_ROOT=/path/to/android-sdk
@@ -45,9 +35,9 @@ export ANDROID_SDK_ROOT=/path/to/android-sdk
 ./gradlew :app:assembleRelease
 ```
 
-The release APK is created at `app/build/outputs/apk/release/app-release.apk`.
+The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
 
-Before publishing a release, update `versionCode` and `versionName` in `app/build.gradle.kts`.
+Before tagging a release, update `versionCode` and `versionName` in `app/build.gradle.kts`.
 
 ## Release Signing
 
@@ -62,17 +52,17 @@ export KEY_PASSWORD=your-key-password
 ./gradlew :app:assembleRelease
 ```
 
-The GitHub Actions release workflow supports these repository secrets:
+The GitHub Actions release workflow can use these repository secrets:
 
 - `RELEASE_KEYSTORE_BASE64` — base64-encoded JKS file
 - `STORE_PASSWORD` — keystore password
 - `KEY_PASSWORD` — key password
 
-If `RELEASE_KEYSTORE_BASE64` is not configured, CI creates a temporary signing key. APKs signed with a temporary key cannot update installations signed with a different key.
+If `RELEASE_KEYSTORE_BASE64` is not configured, CI creates a temporary signing key so the release build can still complete. APKs signed with that temporary key cannot update a build signed with a different key, so configure the secrets before publishing regular updates.
 
-## Account Configuration
+## OAuth Configuration
 
-Provider client IDs are public app identifiers, not secrets. Configure them before building for provider sign-in:
+Provider client IDs are public app identifiers, not secrets. Set them before building if you want provider sign-in to work in your own APK:
 
 ```bash
 export MAL_CLIENT_ID=your-mal-client-id
@@ -86,9 +76,9 @@ Register this redirect URI with each provider:
 flowborn://oauth/callback
 ```
 
-Flowborn opens each provider's official authorization page in a Custom Tab. No client secret is embedded in the APK, and account credentials are not entered into the app.
+Flowborn opens each provider's official authorization page in a Custom Tab. AniList uses its official implicit grant, MyAnimeList uses Authorization Code with PKCE (plain, public client), and Discord uses Authorization Code with PKCE (S256, `identify` scope). No client secret is embedded in the APK and users are never asked for tokens.
 
-Kitsu does not expose a supported public authorization flow for third-party clients, so Flowborn does not offer an insecure credential-based connection.
+Kitsu does not currently expose a third-party authorization-code or PKCE flow. Its only user token grant requires collecting credentials directly, so Flowborn does not offer a Kitsu connect flow.
 
 ## Verification
 
@@ -97,15 +87,9 @@ Kitsu does not expose a supported public authorization flow for third-party clie
 ./gradlew :app:lintDebug
 ```
 
-For aarch64 hosts where the bundled AAPT2 binary is incompatible, point Gradle to the SDK-native binary:
+On aarch64 hosts where the bundled AAPT2 binary does not run, point Gradle at the SDK's native binary:
 
 ```bash
 ./gradlew :app:assembleRelease \
   -Pandroid.aapt2FromMavenOverride="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt2"
 ```
-
-## Project Information
-
-- **Platform:** Android
-- **Language:** Kotlin
-- **UI Framework:** Jetpack Compose
