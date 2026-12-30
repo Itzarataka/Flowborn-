@@ -66,6 +66,8 @@ import com.example.domain.model.ProviderAuthState
 import com.example.domain.model.ProviderConnectionStatus
 import com.example.domain.model.ProviderHealthInfo
 import com.example.domain.model.ReaderMode
+import com.example.ui.components.DiscordAccent
+import com.example.ui.components.DiscordLogoMark
 import com.example.ui.components.KitsuConnectDialog
 import com.example.ui.components.ProviderLogoMark
 import com.example.ui.components.ProviderSwitcherToolbarButton
@@ -94,6 +96,7 @@ fun SettingsScreen(
     val autoFallback by viewModel.autoFallbackEnabled.collectAsStateWithLifecycle()
     val healthMap by viewModel.healthMap.collectAsStateWithLifecycle()
     val authStateMap by viewModel.authStateMap.collectAsStateWithLifecycle()
+    val discordAuthState by viewModel.discordAuthState.collectAsStateWithLifecycle()
     val syncStatus by viewModel.trackerSyncStatus.collectAsStateWithLifecycle()
     val testingProvider by viewModel.testingProvider.collectAsStateWithLifecycle()
     val isSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
@@ -277,6 +280,27 @@ fun SettingsScreen(
                         }
                     }
 
+                    HorizontalDivider(color = colors.mist.copy(alpha = 0.06f))
+
+                    AccountRow(
+                        name = "Discord",
+                        accountKey = "DISCORD",
+                        accent = DiscordAccent,
+                        auth = discordAuthState,
+                        isTracker = false,
+                        logo = { logoSize -> DiscordLogoMark(size = logoSize) },
+                        onConnect = {
+                            val url = viewModel.buildDiscordOAuthUrl()
+                            if (url.isNullOrBlank() || !openOAuthPage(context, url)) {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        "Could not open Discord sign-in in a browser"
+                                    )
+                                }
+                            }
+                        },
+                        onDisconnect = viewModel::disconnectDiscord,
+                    )
                 }
             }
 

@@ -6,8 +6,10 @@ import com.example.domain.model.ReaderDirection
 import com.example.domain.model.ReaderLayout
 import com.example.domain.model.ReaderMode
 import com.example.domain.model.ReaderSettings
+import com.example.ui.screens.readerTapPageDelta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +29,7 @@ class ReaderSettingsTest {
         assertTrue(settings.horizontalSize)
         assertFalse(settings.keepScreenOn)
         assertFalse(settings.volumeButtons)
+        assertFalse(settings.tapToTurnPage)
         assertFalse(settings.wrapImages)
         assertTrue(settings.manualZoom)
         assertEquals(DataSaverMode.DISABLED, settings.dataSaverMode)
@@ -112,5 +115,28 @@ class ReaderSettingsTest {
         assertEquals(DualPageMode.OPEN_BOOK, DualPageMode.fromKey("open_book"))
         assertEquals(DataSaverMode.AUTOMATIC, DataSaverMode.fromKey("automatic"))
         assertEquals(DataSaverMode.DISABLED, DataSaverMode.fromKey("bogus"))
+    }
+
+    @Test
+    fun tapNavigationUsesLayoutAndReadingDirection() {
+        val vertical = ReaderSettings()
+        assertEquals(-1, readerTapPageDelta(vertical, 0.5f, 0.1f))
+        assertEquals(1, readerTapPageDelta(vertical, 0.5f, 0.9f))
+        assertNull(readerTapPageDelta(vertical, 0.5f, 0.5f))
+        assertEquals(
+            1,
+            readerTapPageDelta(
+                vertical.copy(direction = ReaderDirection.BOTTOM_TO_TOP),
+                0.5f,
+                0.1f,
+            ),
+        )
+
+        val rtlPaged = ReaderSettings(
+            layout = ReaderLayout.DUAL_PAGE,
+            direction = ReaderDirection.RIGHT_TO_LEFT,
+        )
+        assertEquals(1, readerTapPageDelta(rtlPaged, 0.1f, 0.5f))
+        assertEquals(-1, readerTapPageDelta(rtlPaged, 0.9f, 0.5f))
     }
 }

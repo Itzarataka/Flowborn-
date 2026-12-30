@@ -249,6 +249,13 @@ fun ReaderSettingsScreen(
                             checked = settings.volumeButtons,
                             onCheckedChange = { value -> onUpdate { it.copy(volumeButtons = value) } },
                         )
+                        SectionDivider()
+                        SwitchRow(
+                            title = "Tap edges to change pages",
+                            subtitle = "Tap the page edge to turn pages in the reading direction.",
+                            checked = settings.tapToTurnPage,
+                            onCheckedChange = { value -> onUpdate { it.copy(tapToTurnPage = value) } },
+                        )
                         if (settings.layout == ReaderLayout.CONTINUOUS_STRIP) {
                             SectionDivider()
                             SwitchRow(

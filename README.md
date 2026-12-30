@@ -16,13 +16,14 @@ Release assets use the name `Flowborn-release.apk`. These are optimized release 
 
 ## What's New
 
-### v1.2.0-beta-1
+### v1.2.0-beta-3
 
+- Built-in AniList, MyAnimeList, and Discord OAuth client IDs are always included in release builds, so no manual setup is required.
+- Discord account linking from Settings and optional tap-edge page turning that follows reader layout and reading direction.
 - Restored live AniList, MyAnimeList, and Kitsu providers with independent sessions, caches, health checks, and automatic failover.
 - Premium provider switcher with account connection status, login/logout controls, and a full-workspace scale/fade/slide transition.
-- Real AniList implicit OAuth, MAL OAuth 2.0 + PKCE, and Kitsu direct OAuth password sign-in with encrypted token storage.
 - Offline backup export/import through Android's Storage Access Framework, covering library, history, and settings without account tokens.
-- Brought back two-way tracker sync across connected accounts while keeping newer local progress safe.
+- Two-way tracker sync across connected accounts while keeping newer local progress safe.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use the newest section of that file.
 
@@ -32,7 +33,8 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use 
 - Switch providers from a modern animated panel with health status and account controls.
 - Connect AniList, MAL, or Kitsu accounts with independent encrypted sessions.
 - Sync library progress and reading status both ways with connected trackers.
-- Read chapters with configurable reading modes, page fit, and pinch-to-zoom.
+- Read chapters with configurable reading modes, page fit, pinch-to-zoom, and optional tap-edge page navigation.
+- Connect a Discord account from Settings using Discord OAuth.
 - Read light novels in the built-in prose reader with reader settings.
 - Save titles, track reading status, and resume from chapter history.
 - Export and import offline JSON backups for library, history, and settings.
@@ -60,12 +62,13 @@ Before tagging a release, update `versionCode` and `versionName` in `app/build.g
 
 ## OAuth Configuration
 
-AniList and MyAnimeList use public OAuth client IDs registered with the redirect URI `flowborn://oauth/callback`. Provide them at build time (preferred) or enter them in-app from the provider connection dialog:
+AniList, MyAnimeList, and Discord sign-in use public OAuth client IDs registered with the redirect URI `flowborn://oauth/callback`. Flowborn release builds include these built-in defaults automatically:
 
-```bash
-export ANILIST_CLIENT_ID=your_anilist_client_id
-export MAL_CLIENT_ID=your_mal_client_id
-```
+- AniList client ID: `59370`
+- MyAnimeList client ID: `d918f223b1f902dbbd9067d983bfac79`
+- Discord application ID: `1579747890220498996`
+
+They can still be overridden at build time with `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID`, or `DISCORD_CLIENT_ID` if needed.
 
 Kitsu uses Kitsu's documented direct OAuth password grant, so no client setup is required. Tokens are encrypted with Android Keystore; backups never include account tokens.
 

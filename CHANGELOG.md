@@ -2,6 +2,24 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.2.0-beta-3 - 2026-12-30
+
+### Fixed
+
+- Built-in AniList, MyAnimeList, and Discord OAuth client IDs are now always embedded in release APKs, including CI builds, so users never need to enter them manually.
+
+### Included
+
+- Discord account linking from Settings.
+- Optional tap-edge page turning that follows reader layout and reading direction.
+
+## v1.2.0-beta-2 - 2026-12-30
+
+### Added
+
+- Optional tap-edge page turning that follows the reader layout and reading direction.
+- Discord account linking from Settings using the configured Discord OAuth application ID.
+
 ## v1.2.0-beta-1 - 2026-12-30
 
 ### Added

@@ -300,6 +300,7 @@ class SettingsViewModel(
     val autoFallbackEnabled: StateFlow<Boolean> = apiProviderManager.autoFallbackEnabled
     val healthMap: StateFlow<Map<ApiProvider, ProviderHealthInfo>> = apiProviderManager.healthMap
     val authStateMap: StateFlow<Map<ApiProvider, ProviderAuthState>> = apiProviderManager.authStateMap
+    val discordAuthState: StateFlow<ProviderAuthState> = apiProviderManager.settingsManager.discordAuthState
     val trackerSyncStatus: StateFlow<TrackerSyncStatus> = trackerSyncManager.syncStatus
 
     private val _testingProvider = MutableStateFlow<ApiProvider?>(null)
@@ -410,6 +411,17 @@ class SettingsViewModel(
         ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl()
         ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl()
         ApiProvider.KITSU -> null
+    }
+
+    fun discordSignInUnavailableReason(): String? =
+        apiProviderManager.settingsManager.discordSignInUnavailableReason()
+
+    fun buildDiscordOAuthUrl(): String? =
+        apiProviderManager.settingsManager.buildDiscordOAuthUrl()
+
+    fun disconnectDiscord() {
+        apiProviderManager.settingsManager.disconnectDiscord()
+        _statusBanner.value = "Disconnected Discord account"
     }
 
     fun signInKitsu(

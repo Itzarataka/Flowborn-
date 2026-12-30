@@ -299,7 +299,17 @@ fun ReaderScreen(
                     }
                 }
             }
-                .pointerInput(Unit) {
+                .pointerInput(
+                    readerSettings.tapToTurnPage,
+                    readerSettings.layout,
+                    readerSettings.dualPage,
+                    readerSettings.direction,
+                    readerSettings.overScrollChapter,
+                    state.currentPageIndex,
+                    state.pageUrls.size,
+                    state.novelParagraphs.size,
+                    state.contentType,
+                ) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val downTime = down.uptimeMillis
@@ -318,7 +328,39 @@ fun ReaderScreen(
                             }
                         } while (event.changes.any { it.pressed })
                         if (!moved && !multiTouch && finalUptime - downTime < 350L) {
-                            hudVisible = !hudVisible
+                            val delta = if (
+                                readerSettings.tapToTurnPage &&
+                                size.width > 0 &&
+                                size.height > 0
+                            ) {
+                                readerTapPageDelta(
+                                    settings = readerSettings,
+                                    xFraction = down.position.x / size.width,
+                                    yFraction = down.position.y / size.height,
+                                )
+                            } else {
+                                null
+                            }
+                            if (delta == null) {
+                                hudVisible = !hudVisible
+                            } else {
+                                val total = if (state.contentType == ReaderContentType.NOVEL_TEXT) {
+                                    state.novelParagraphs.size
+                                } else {
+                                    state.pageUrls.size
+                                }
+                                val pageStep = if (
+                                    readerSettings.layout == ReaderLayout.DUAL_PAGE &&
+                                    readerSettings.dualPage != DualPageMode.NONE
+                                ) 2 else 1
+                                val pageDelta = delta * pageStep
+                                val next = state.currentPageIndex + pageDelta
+                                when {
+                                    next in 0 until total -> viewModel.requestPage(next)
+                                    readerSettings.overScrollChapter && pageDelta > 0 -> viewModel.openNextChapter()
+                                    readerSettings.overScrollChapter && pageDelta < 0 -> viewModel.openPreviousChapter()
+                                }
+                            }
                         }
                     }
                 }
@@ -1409,6 +1451,28 @@ private fun ReaderPageImageContent(
 private fun isJpegUrl(url: String): Boolean {
     val path = url.substringBefore('?').lowercase()
     return path.endsWith(".jpg") || path.endsWith(".jpeg")
+}
+
+internal fun readerTapPageDelta(
+    settings: ReaderSettings,
+    xFraction: Float,
+    yFraction: Float,
+): Int? {
+    val isVertical = settings.layout != ReaderLayout.DUAL_PAGE
+    val direction = if (isVertical) {
+        when {
+            yFraction < 0.25f -> -1
+            yFraction > 0.75f -> 1
+            else -> return null
+        }.let { if (settings.direction == ReaderDirection.BOTTOM_TO_TOP) -it else it }
+    } else {
+        when {
+            xFraction < 0.25f -> -1
+            xFraction > 0.75f -> 1
+            else -> return null
+        }.let { if (settings.direction == ReaderDirection.RIGHT_TO_LEFT) -it else it }
+    }
+    return direction
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

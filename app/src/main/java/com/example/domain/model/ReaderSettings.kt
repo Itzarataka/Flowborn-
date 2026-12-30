@@ -61,6 +61,7 @@ data class ReaderSettings(
     val horizontalSize: Boolean = true,
     val keepScreenOn: Boolean = false,
     val volumeButtons: Boolean = false,
+    val tapToTurnPage: Boolean = false,
     val wrapImages: Boolean = false,
     val manualZoom: Boolean = true,
     val dataSaverMode: DataSaverMode = DataSaverMode.DISABLED,
