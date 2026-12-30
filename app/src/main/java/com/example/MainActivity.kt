@@ -81,6 +81,7 @@ import androidx.navigation.toRoute
 import com.example.data.local.HistoryEntity
 import com.example.data.local.LibraryEntity
 import com.example.data.local.UserSettings
+import com.example.data.discord.DiscordPresenceManager
 import com.example.data.provider.MediaDataNormalizer
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.MediaKind
@@ -140,6 +141,18 @@ class MainActivity : ComponentActivity() {
                 FlowbornRootScaffold(container = container)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        DiscordPresenceManager.start(this)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            DiscordPresenceManager.stop()
+        }
+        super.onDestroy()
     }
 
     @Composable

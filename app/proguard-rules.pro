@@ -19,6 +19,7 @@
 
 # Navigation Compose & Lifecycle
 -keepnames class * extends androidx.lifecycle.ViewModel
+-keep class com.example.data.discord.DiscordPresenceManager { *; }
 
 # OkHttp / Okio
 -dontwarn okhttp3.**

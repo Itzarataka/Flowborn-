@@ -17,6 +17,7 @@ import com.example.domain.model.DataSaverMode
 import com.example.domain.model.DualPageMode
 import com.example.domain.model.ReaderDirection
 import com.example.domain.model.ReaderLayout
+import com.example.data.discord.DiscordPresenceManager
 import com.example.ui.components.FlowbornIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -149,6 +150,14 @@ fun ReaderScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val lightSystemBars = colors.isLight
+
+    LaunchedEffect(state.title, state.currentChapter?.displayLabel) {
+        DiscordPresenceManager.showReader(state.title, state.currentChapter?.displayLabel)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { DiscordPresenceManager.showBrowsing() }
+    }
 
     DisposableEffect(readerSettings.keepScreenOn) {
         view.keepScreenOn = readerSettings.keepScreenOn

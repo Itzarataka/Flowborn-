@@ -16,6 +16,10 @@ Release assets use the name `Flowborn-release.apk`. These are optimized release 
 
 ## What's New
 
+### v1.2.0-beta-4
+
+- Discord Rich Presence shows the current title and chapter while reading.
+
 ### v1.2.0-beta-3
 
 - Built-in AniList, MyAnimeList, and Discord OAuth client IDs are always included in release builds, so no manual setup is required.
@@ -33,6 +37,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use 
 - Switch providers from a modern animated panel with health status and account controls.
 - Connect AniList, MAL, or Kitsu accounts with independent encrypted sessions.
 - Sync library progress and reading status both ways with connected trackers.
+- Show Discord Rich Presence while browsing Flowborn or reading a title and chapter.
 - Read chapters with configurable reading modes, page fit, pinch-to-zoom, and optional tap-edge page navigation.
 - Connect a Discord account from Settings using Discord OAuth.
 - Read light novels in the built-in prose reader with reader settings.
@@ -48,7 +53,10 @@ Requirements:
 
 - JDK 17
 - Android SDK with platform 36 and build-tools 36.0.0
+- Android NDK 27.3.13750724 and CMake 3.31.5
 - A device or emulator running Android 7.0 (API 24) or newer
+
+The official Discord Social SDK AAR is resolved from the public `v1.2.0-beta-3` release asset during Gradle dependency resolution.
 
 ```bash
 export ANDROID_SDK_ROOT=/path/to/android-sdk
@@ -69,6 +77,7 @@ AniList, MyAnimeList, and Discord sign-in use public OAuth client IDs registered
 - Discord application ID: `1579747890220498996`
 
 They can still be overridden at build time with `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID`, or `DISCORD_CLIENT_ID` if needed.
+Rich Presence connects to the installed Discord Android app through the Discord Social SDK; Discord OAuth account linking is not required for presence.
 
 Kitsu uses Kitsu's documented direct OAuth password grant, so no client setup is required. Tokens are encrypted with Android Keystore; backups never include account tokens.
 

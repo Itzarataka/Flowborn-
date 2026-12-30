@@ -13,13 +13,14 @@ fun oauthBuildValue(name: String, default: String = ""): String {
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
+  ndkVersion = "27.3.13750724"
 
   defaultConfig {
     applicationId = "com.aistudio.flowborn.k9xmq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 10
-    versionName = "1.2.0-beta-3"
+    versionCode = 11
+    versionName = "1.2.0-beta-4"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -70,9 +71,16 @@ android {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
+  externalNativeBuild {
+    cmake {
+      path = file("src/main/cpp/CMakeLists.txt")
+      version = "3.31.5"
+    }
+  }
   buildFeatures {
     compose = true
     buildConfig = true
+    prefab = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
@@ -105,6 +113,7 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
+  implementation("com.discord:discord_partner_sdk:1.0@aar")
   // implementation(libs.converter.moshi)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)

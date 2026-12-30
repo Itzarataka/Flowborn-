@@ -2,6 +2,12 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.2.0-beta-4 - 2026-12-30
+
+### Added
+
+- Discord Rich Presence while browsing Flowborn or reading a manga or light novel.
+
 ## v1.2.0-beta-3 - 2026-12-30
 
 ### Fixed
