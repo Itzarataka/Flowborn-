@@ -32,8 +32,8 @@ android {
     defaultConfig {
         applicationId = "com.aistudio.flowborn.k9xmq"
 
-        versionCode = 14
-        versionName = "1.3.0-beta-1"
+        versionCode = 15
+        versionName = "1.3.0-beta-2"
 
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
 
@@ -293,6 +293,8 @@ apollo {
 
         // ISO 3166-1 alpha-2 country code
         mapScalarToKotlinString("CountryCode")
+        // 8 digit date integer (YYYYMMDD)
+        mapScalarToKotlinInt("FuzzyDateInt")
     }
 
     service("kitsu") {

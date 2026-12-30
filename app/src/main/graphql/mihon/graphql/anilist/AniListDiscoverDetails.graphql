@@ -1,0 +1,101 @@
+query AniListDiscoverDetails($mediaId: Int!) {
+  Media(id: $mediaId, type: MANGA) {
+    id
+    idMal
+    title {
+      userPreferred
+      english
+      romaji
+      native
+    }
+    synonyms
+    bannerImage
+    coverImage {
+      extraLarge
+      large
+      color
+    }
+    description
+    format
+    status
+    countryOfOrigin
+    chapters
+    volumes
+    averageScore
+    meanScore
+    popularity
+    favourites
+    siteUrl
+    genres
+    startDate {
+      year
+      month
+      day
+    }
+    endDate {
+      year
+      month
+      day
+    }
+    rankings {
+      rank
+      type
+      allTime
+      context
+    }
+    tags {
+      name
+      rank
+      isMediaSpoiler
+    }
+    staff(perPage: 12, sort: [RELEVANCE, ID]) {
+      edges {
+        role
+        node {
+          name {
+            userPreferred
+          }
+        }
+      }
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node {
+          id
+          type
+          format
+          status
+          siteUrl
+          title {
+            userPreferred
+          }
+          coverImage {
+            extraLarge
+            large
+          }
+          averageScore
+        }
+      }
+    }
+    recommendations(perPage: 12, sort: [RATING_DESC]) {
+      nodes {
+        rating
+        mediaRecommendation {
+          id
+          type
+          format
+          status
+          title {
+            userPreferred
+          }
+          coverImage {
+            extraLarge
+            large
+          }
+          averageScore
+        }
+      }
+    }
+  }
+}

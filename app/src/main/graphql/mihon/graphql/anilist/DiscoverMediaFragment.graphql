@@ -1,0 +1,29 @@
+fragment DiscoverMediaFragment on Media {
+  id
+  title {
+    userPreferred
+    english
+    romaji
+    native
+  }
+  coverImage {
+    extraLarge
+    large
+    color
+  }
+  bannerImage
+  format
+  countryOfOrigin
+  status
+  chapters
+  volumes
+  averageScore
+  popularity
+  genres
+  description
+  startDate {
+    year
+    month
+    day
+  }
+}

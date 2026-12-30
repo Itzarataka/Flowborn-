@@ -116,7 +116,7 @@ sealed interface TopLevelRoute : NavKey {
             val enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_enter)
             val exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_exit)
             return TabOptions(
-                title = stringResource(MR.strings.browse),
+                title = stringResource(MR.strings.label_discover),
                 icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
             )
         }

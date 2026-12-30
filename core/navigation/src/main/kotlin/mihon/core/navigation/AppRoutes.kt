@@ -33,6 +33,16 @@ data class TrackInfoDialogRoute(
 ) : NavKey
 
 @Serializable
+data class BrowseHubRoute(val initialTab: Int = 0) : NavKey
+
+@Serializable
+data class AniListDetailsRoute(
+    val mediaId: Int,
+    val title: String = "",
+    val coverUrl: String = "",
+) : NavKey
+
+@Serializable
 data class GlobalSearchRoute(
     val searchQuery: String = "",
     val extensionFilter: String? = null,

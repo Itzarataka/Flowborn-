@@ -23,6 +23,8 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.debug.BackupSchemaScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
 import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
+import eu.kanade.tachiyomi.ui.browse.BrowseHubScreen
+import eu.kanade.tachiyomi.ui.browse.discover.AniListDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
@@ -79,6 +81,16 @@ fun EntryProviderScope<NavKey>.appEntries() {
         )
     }
 
+    entry<BrowseHubRoute> { route ->
+        BrowseHubScreen(route.initialTab)
+    }
+    entry<AniListDetailsRoute> { route ->
+        AniListDetailsScreen(
+            mediaId = route.mediaId,
+            initialTitle = route.title,
+            initialCoverUrl = route.coverUrl,
+        )
+    }
     entry<GlobalSearchRoute> { route ->
         GlobalSearchScreen(route.searchQuery, route.extensionFilter)
     }
