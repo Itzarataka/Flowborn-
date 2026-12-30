@@ -39,6 +39,7 @@ data class UserSettings(
     val activeProvider: ApiProvider = ApiProvider.ANILIST,
     val autoFallbackEnabled: Boolean = true,
     val autoTrackerSync: Boolean = true,
+    val discordRichPresenceEnabled: Boolean = true,
     val lastTrackerSyncMs: Long = 0L,
     val novelFontSizeSp: Float = 17f,
     val novelSerif: Boolean = true,
@@ -60,6 +61,7 @@ class SettingsPreferences(private val context: Context) {
         val ACTIVE_PROVIDER = stringPreferencesKey("active_api_provider")
         val AUTO_FALLBACK = booleanPreferencesKey("auto_fallback_enabled")
         val AUTO_TRACKER_SYNC = booleanPreferencesKey("auto_tracker_sync")
+        val DISCORD_RPC_ENABLED = booleanPreferencesKey("discord_rpc_enabled")
         val LAST_TRACKER_SYNC_MS = longPreferencesKey("last_tracker_sync_ms")
         val NOVEL_FONT_SIZE = floatPreferencesKey("novel_font_size_sp")
         val NOVEL_SERIF = booleanPreferencesKey("novel_serif")
@@ -99,6 +101,7 @@ class SettingsPreferences(private val context: Context) {
             prefs[Keys.ACTIVE_PROVIDER] = settings.activeProvider.id
             prefs[Keys.AUTO_FALLBACK] = settings.autoFallbackEnabled
             prefs[Keys.AUTO_TRACKER_SYNC] = settings.autoTrackerSync
+            prefs[Keys.DISCORD_RPC_ENABLED] = settings.discordRichPresenceEnabled
             prefs[Keys.NOVEL_FONT_SIZE] = settings.novelFontSizeSp.coerceIn(13f, 26f)
             prefs[Keys.NOVEL_SERIF] = settings.novelSerif
             prefs[Keys.NOVEL_THEME] = settings.novelTheme.key
@@ -124,6 +127,7 @@ class SettingsPreferences(private val context: Context) {
             ),
             autoFallbackEnabled = prefs[Keys.AUTO_FALLBACK] ?: true,
             autoTrackerSync = prefs[Keys.AUTO_TRACKER_SYNC] ?: true,
+            discordRichPresenceEnabled = prefs[Keys.DISCORD_RPC_ENABLED] ?: true,
             lastTrackerSyncMs = prefs[Keys.LAST_TRACKER_SYNC_MS] ?: 0L,
             novelFontSizeSp = (prefs[Keys.NOVEL_FONT_SIZE] ?: 17f).coerceIn(13f, 26f),
             novelSerif = prefs[Keys.NOVEL_SERIF] ?: true,
@@ -256,6 +260,10 @@ class SettingsPreferences(private val context: Context) {
 
     suspend fun setAutoTrackerSync(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_TRACKER_SYNC] = enabled }
+    }
+
+    suspend fun setDiscordRichPresenceEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DISCORD_RPC_ENABLED] = enabled }
     }
 
     suspend fun setLastTrackerSyncMs(timestampMs: Long) {

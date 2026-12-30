@@ -33,6 +33,10 @@ object DiscordPresenceManager {
         }
     }
 
+    fun setEnabled(activity: Activity, enabled: Boolean) {
+        if (enabled) start(activity) else stop()
+    }
+
     fun start(activity: Activity) {
         if (!isDiscordInstalled(activity)) {
             Log.i("FlowbornDiscord", "Rich Presence unavailable: Discord is not installed")
@@ -50,14 +54,16 @@ object DiscordPresenceManager {
             System.loadLibrary("flowborn_discord")
             nativeLoaded = true
         }
+        if (started) {
+            nativeUpdatePresence(details, state)
+            return
+        }
         nativeStart(applicationId)
         nativeUpdatePresence(details, state)
-        if (!started) {
-            started = true
-            stopping = false
-            mainHandler.removeCallbacks(callbackPump)
-            mainHandler.post(callbackPump)
-        }
+        started = true
+        stopping = false
+        mainHandler.removeCallbacks(callbackPump)
+        mainHandler.post(callbackPump)
     }
 
     fun showReader(title: String, chapter: String?) {
@@ -87,6 +93,7 @@ object DiscordPresenceManager {
         if (stopping) {
             mainHandler.post(callbackPump)
         }
+        Log.i("FlowbornDiscord", "Rich Presence disabled")
     }
 
     private external fun nativeStart(applicationId: Long)

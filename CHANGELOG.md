@@ -2,6 +2,16 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.2.0-beta-5 - 2026-12-30
+
+### Added
+
+- Discord Rich Presence toggle in Settings (enabled by default), persisted with app settings and included in offline backups.
+
+### Fixed
+
+- Discord Rich Presence now publishes directly through Discord's local RPC without waiting for an authenticated Social SDK connection, so reading activity appears in Discord on Android while the Discord app is installed and signed in.
+
 ## v1.2.0-beta-4 - 2026-12-30
 
 ### Added

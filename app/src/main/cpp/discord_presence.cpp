@@ -14,6 +14,7 @@ namespace {
 
 constexpr char kLogTag[] = "FlowbornDiscord";
 std::unique_ptr<discordpp::Client> client;
+bool hasApplicationId = false;
 std::string currentDetails;
 std::string currentState;
 
@@ -96,19 +97,23 @@ size_t utf8CodePointCount(const std::string& value) {
 }
 
 void updateRichPresence() {
-    if (client == nullptr || client->GetStatus() != discordpp::Client::Status::Ready) {
+    if (client == nullptr || !hasApplicationId) {
         return;
     }
 
     discordpp::Activity activity{};
     activity.SetType(discordpp::ActivityTypes::Playing);
-    activity.SetDetails(truncateUtf8(currentDetails, 128));
+    const std::string details = truncateUtf8(currentDetails, 128);
+    activity.SetDetails(details);
     const std::string state = truncateUtf8(currentState, 128);
     if (utf8CodePointCount(state) >= 2) {
         activity.SetState(state);
     }
-    client->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
-        if (!result.Successful()) {
+    client->UpdateRichPresence(std::move(activity), [details, state](discordpp::ClientResult result) {
+        if (result.Successful()) {
+            __android_log_print(
+                ANDROID_LOG_INFO, kLogTag, "Presence updated: %s / %s", details.c_str(), state.c_str());
+        } else {
             const std::string message = result.ToString();
             __android_log_print(ANDROID_LOG_WARN, kLogTag, "Presence update failed: %s", message.c_str());
         }
@@ -135,18 +140,15 @@ Java_com_example_data_discord_DiscordPresenceManager_nativeStart(
                 static_cast<int>(status),
                 static_cast<int>(error),
                 static_cast<int>(detail));
-            if (status == discordpp::Client::Status::Ready) {
-                updateRichPresence();
-            }
         });
     }
 
+    // Rich Presence on Android can publish through direct RPC without an
+    // authenticated client; setting the application ID is all it needs.
     client->SetApplicationId(static_cast<uint64_t>(applicationId));
-    const auto status = client->GetStatus();
-    if (status == discordpp::Client::Status::Disconnected ||
-        status == discordpp::Client::Status::Disconnecting) {
-        client->Connect();
-    }
+    hasApplicationId = true;
+    __android_log_print(ANDROID_LOG_INFO, kLogTag, "Rich Presence ready for application %llu",
+                        static_cast<unsigned long long>(applicationId));
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -159,7 +161,7 @@ Java_com_example_data_discord_DiscordPresenceManager_nativeUpdatePresence(
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_example_data_discord_DiscordPresenceManager_nativeClearPresence(JNIEnv*, jobject) {
-    if (client != nullptr && client->GetStatus() == discordpp::Client::Status::Ready) {
+    if (client != nullptr && hasApplicationId) {
         client->ClearRichPresence();
     }
 }
@@ -176,8 +178,14 @@ Java_com_example_data_discord_DiscordPresenceManager_nativeIsDisconnected(JNIEnv
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_example_data_discord_DiscordPresenceManager_nativeStop(JNIEnv*, jobject) {
-    if (client != nullptr && client->GetStatus() != discordpp::Client::Status::Disconnected) {
-        client->ClearRichPresence();
-        client->Disconnect();
+    if (client != nullptr) {
+        if (hasApplicationId) {
+            client->ClearRichPresence();
+        }
+        if (client->GetStatus() != discordpp::Client::Status::Disconnected) {
+            client->Disconnect();
+        }
     }
+    hasApplicationId = false;
+    __android_log_print(ANDROID_LOG_INFO, kLogTag, "Rich Presence stopped");
 }

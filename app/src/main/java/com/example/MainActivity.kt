@@ -66,10 +66,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -119,6 +121,8 @@ import com.example.ui.screens.SettingsViewModel
 import com.example.ui.theme.FlowbornTheme
 import com.example.ui.theme.LocalFlowbornColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -127,6 +131,17 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as FlowbornApp).container
         handleOAuthIntent(intent, container)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.settingsPreferences.settingsFlow
+                    .map { it.discordRichPresenceEnabled }
+                    .distinctUntilChanged()
+                    .collect { enabled ->
+                        DiscordPresenceManager.setEnabled(this@MainActivity, enabled)
+                    }
+            }
+        }
 
         setContent {
             val settings by container.settingsPreferences.settingsFlow
@@ -141,11 +156,6 @@ class MainActivity : ComponentActivity() {
                 FlowbornRootScaffold(container = container)
             }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        DiscordPresenceManager.start(this)
     }
 
     override fun onDestroy() {

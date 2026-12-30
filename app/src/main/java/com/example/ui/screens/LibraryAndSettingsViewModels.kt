@@ -350,6 +350,17 @@ class SettingsViewModel(
         }
     }
 
+    fun setDiscordRichPresenceEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsPreferences.setDiscordRichPresenceEnabled(enabled)
+            _statusBanner.value = if (enabled) {
+                "Discord Rich Presence enabled"
+            } else {
+                "Discord Rich Presence disabled"
+            }
+        }
+    }
+
     fun syncTrackersNow() {
         viewModelScope.launch {
             trackerSyncManager.syncBidirectional(pushLocal = true)

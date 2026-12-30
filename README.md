@@ -16,6 +16,11 @@ Release assets use the name `Flowborn-release.apk`. These are optimized release 
 
 ## What's New
 
+### v1.2.0-beta-5
+
+- Fixed Discord Rich Presence publishing through Discord's local RPC so reading activity appears in Discord without linking an account.
+- Added a Discord Rich Presence on/off toggle in Settings, enabled by default and preserved in backups.
+
 ### v1.2.0-beta-4
 
 - Discord Rich Presence shows the current title and chapter while reading.
@@ -37,7 +42,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use 
 - Switch providers from a modern animated panel with health status and account controls.
 - Connect AniList, MAL, or Kitsu accounts with independent encrypted sessions.
 - Sync library progress and reading status both ways with connected trackers.
-- Show Discord Rich Presence while browsing Flowborn or reading a title and chapter.
+- Show Discord Rich Presence while browsing Flowborn or reading a title and chapter, with a Settings toggle to turn it on or off.
 - Read chapters with configurable reading modes, page fit, pinch-to-zoom, and optional tap-edge page navigation.
 - Connect a Discord account from Settings using Discord OAuth.
 - Read light novels in the built-in prose reader with reader settings.

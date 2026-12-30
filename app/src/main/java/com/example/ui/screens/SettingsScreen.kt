@@ -301,6 +301,37 @@ fun SettingsScreen(
                         },
                         onDisconnect = viewModel::disconnectDiscord,
                     )
+
+                    HorizontalDivider(color = colors.mist.copy(alpha = 0.06f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Discord Rich Presence",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.mist,
+                            )
+                            Text(
+                                text = "Show what you're reading in Discord. Requires the Discord app installed and signed in.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.mistMuted,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = settings.discordRichPresenceEnabled,
+                            onCheckedChange = viewModel::setDiscordRichPresenceEnabled,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = colors.ink,
+                                checkedTrackColor = colors.accent,
+                            ),
+                            modifier = Modifier.testTag("discord_rpc_switch"),
+                        )
+                    }
                 }
             }
 

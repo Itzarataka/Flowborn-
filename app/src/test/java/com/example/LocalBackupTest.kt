@@ -70,6 +70,7 @@ class LocalBackupTest {
                 activeProvider = ApiProvider.KITSU.id,
                 autoFallbackEnabled = false,
                 autoTrackerSync = false,
+                discordRichPresenceEnabled = false,
                 novelFontSizeSp = 20f,
                 reader = BackupReaderSettings(
                     layout = ReaderLayout.DUAL_PAGE.key,
