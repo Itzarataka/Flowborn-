@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.flowborn.k9xmq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 8
-    versionName = "1.2.0-beta-1"
+    versionCode = 9
+    versionName = "1.2.0-beta-2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -25,7 +25,11 @@ android {
     // in-app when connecting an account if a build was not configured with them.
     buildConfigField("String", "MAL_CLIENT_ID", oauthBuildValue("MAL_CLIENT_ID"))
     buildConfigField("String", "ANILIST_CLIENT_ID", oauthBuildValue("ANILIST_CLIENT_ID"))
-    buildConfigField("String", "DISCORD_CLIENT_ID", oauthBuildValue("DISCORD_CLIENT_ID"))
+    buildConfigField(
+      "String",
+      "DISCORD_CLIENT_ID",
+      oauthBuildValue("DISCORD_CLIENT_ID", "1579747890220498996"),
+    )
     buildConfigField("String", "KITSU_CLIENT_ID", oauthBuildValue("KITSU_CLIENT_ID"))
     buildConfigField("String", "KITSU_CLIENT_SECRET", oauthBuildValue("KITSU_CLIENT_SECRET"))
   }
@@ -53,8 +57,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Use a debug signing key so local release builds remain installable.
-      signingConfig = signingConfigs.getByName("debugConfig")
+      signingConfig = signingConfigs.getByName("release")
     }
     debug {
       // Use the local debug signing key.

@@ -76,6 +76,7 @@ class SettingsPreferences(private val context: Context) {
         val READER_HORIZONTAL_SIZE = booleanPreferencesKey("reader_horizontal_size")
         val READER_KEEP_SCREEN_ON = booleanPreferencesKey("reader_keep_screen_on")
         val READER_VOLUME_BUTTONS = booleanPreferencesKey("reader_volume_buttons")
+        val READER_TAP_TO_TURN_PAGE = booleanPreferencesKey("reader_tap_to_turn_page")
         val READER_WRAP_IMAGES = booleanPreferencesKey("reader_wrap_images")
         val READER_MANUAL_ZOOM = booleanPreferencesKey("reader_manual_zoom")
         val READER_DATA_SAVER_MODE = stringPreferencesKey("reader_data_saver_mode")
@@ -162,6 +163,7 @@ class SettingsPreferences(private val context: Context) {
             horizontalSize = prefs[Keys.READER_HORIZONTAL_SIZE] ?: true,
             keepScreenOn = prefs[Keys.READER_KEEP_SCREEN_ON] ?: false,
             volumeButtons = prefs[Keys.READER_VOLUME_BUTTONS] ?: false,
+            tapToTurnPage = prefs[Keys.READER_TAP_TO_TURN_PAGE] ?: false,
             wrapImages = prefs[Keys.READER_WRAP_IMAGES] ?: false,
             manualZoom = prefs[Keys.READER_MANUAL_ZOOM] ?: true,
             dataSaverMode = dataSaverMode,
@@ -184,6 +186,7 @@ class SettingsPreferences(private val context: Context) {
         this[Keys.READER_HORIZONTAL_SIZE] = normalized.horizontalSize
         this[Keys.READER_KEEP_SCREEN_ON] = normalized.keepScreenOn
         this[Keys.READER_VOLUME_BUTTONS] = normalized.volumeButtons
+        this[Keys.READER_TAP_TO_TURN_PAGE] = normalized.tapToTurnPage
         this[Keys.READER_WRAP_IMAGES] = normalized.wrapImages
         this[Keys.READER_MANUAL_ZOOM] = normalized.manualZoom
         this[Keys.READER_DATA_SAVER_MODE] = normalized.dataSaverMode.key

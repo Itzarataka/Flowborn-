@@ -32,7 +32,8 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use 
 - Switch providers from a modern animated panel with health status and account controls.
 - Connect AniList, MAL, or Kitsu accounts with independent encrypted sessions.
 - Sync library progress and reading status both ways with connected trackers.
-- Read chapters with configurable reading modes, page fit, and pinch-to-zoom.
+- Read chapters with configurable reading modes, page fit, pinch-to-zoom, and optional tap-edge page navigation.
+- Connect a Discord account from Settings using Discord OAuth.
 - Read light novels in the built-in prose reader with reader settings.
 - Save titles, track reading status, and resume from chapter history.
 - Export and import offline JSON backups for library, history, and settings.
@@ -60,12 +61,14 @@ Before tagging a release, update `versionCode` and `versionName` in `app/build.g
 
 ## OAuth Configuration
 
-AniList and MyAnimeList use public OAuth client IDs registered with the redirect URI `flowborn://oauth/callback`. Provide them at build time (preferred) or enter them in-app from the provider connection dialog:
+AniList and MyAnimeList use public OAuth client IDs registered with the redirect URI `flowborn://oauth/callback`. Provide them at build time (preferred) or enter them in-app from the provider connection dialog. Discord sign-in is configured with Flowborn's public application ID:
 
 ```bash
 export ANILIST_CLIENT_ID=your_anilist_client_id
 export MAL_CLIENT_ID=your_mal_client_id
 ```
+
+The Discord account connection uses application ID `1579747890220498996`.
 
 Kitsu uses Kitsu's documented direct OAuth password grant, so no client setup is required. Tokens are encrypted with Android Keystore; backups never include account tokens.
 

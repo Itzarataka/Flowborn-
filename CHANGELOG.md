@@ -2,6 +2,13 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.2.0-beta-2 - 2026-12-30
+
+### Added
+
+- Optional tap-edge page turning that follows the reader layout and reading direction.
+- Discord account linking from Settings using the configured Discord OAuth application ID.
+
 ## v1.2.0-beta-1 - 2026-12-30
 
 ### Added

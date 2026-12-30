@@ -67,6 +67,8 @@ import com.example.domain.model.ProviderConnectionStatus
 import com.example.domain.model.ProviderHealthInfo
 import com.example.domain.model.ReaderMode
 import com.example.ui.components.AccountConnectDialog
+import com.example.ui.components.DiscordAccent
+import com.example.ui.components.DiscordLogoMark
 import com.example.ui.components.KitsuConnectDialog
 import com.example.ui.components.ProviderLogoMark
 import com.example.ui.components.ProviderSwitcherToolbarButton
@@ -93,6 +95,7 @@ fun SettingsScreen(
     val autoFallback by viewModel.autoFallbackEnabled.collectAsStateWithLifecycle()
     val healthMap by viewModel.healthMap.collectAsStateWithLifecycle()
     val authStateMap by viewModel.authStateMap.collectAsStateWithLifecycle()
+    val discordAuthState by viewModel.discordAuthState.collectAsStateWithLifecycle()
     val syncStatus by viewModel.trackerSyncStatus.collectAsStateWithLifecycle()
     val testingProvider by viewModel.testingProvider.collectAsStateWithLifecycle()
     val isSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
@@ -263,6 +266,18 @@ fun SettingsScreen(
                         }
                     }
 
+                    HorizontalDivider(color = colors.mist.copy(alpha = 0.06f))
+
+                    AccountRow(
+                        name = "Discord",
+                        accountKey = "DISCORD",
+                        accent = DiscordAccent,
+                        auth = discordAuthState,
+                        isTracker = false,
+                        logo = { logoSize -> DiscordLogoMark(size = logoSize) },
+                        onConnect = { connectDialogAccount = ConnectAccount.Discord },
+                        onDisconnect = viewModel::disconnectDiscord,
+                    )
                 }
             }
 
@@ -696,12 +711,25 @@ fun SettingsScreen(
                 }
             }
         }
+        ConnectAccount.Discord -> {
+            AccountConnectDialog(
+                accountName = "Discord",
+                accountId = "DISCORD",
+                accent = DiscordAccent,
+                logo = { logoSize -> DiscordLogoMark(size = logoSize) },
+                unavailableReason = viewModel.discordSignInUnavailableReason(),
+                buildAuthUrl = viewModel::buildDiscordOAuthUrl,
+                onLaunched = { connectDialogAccount = null },
+                onDismiss = { connectDialogAccount = null },
+            )
+        }
         null -> Unit
     }
 }
 
 private sealed interface ConnectAccount {
     data class Tracker(val provider: ApiProvider) : ConnectAccount
+    data object Discord : ConnectAccount
 }
 
 @Composable
