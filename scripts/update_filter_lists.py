@@ -20,12 +20,15 @@ headers = {
 
 for file_name, url in filter_lists.items():
   print(f"Fetching {url}...")
-  request = urllib.request.Request(url, headers=headers)
-  with urllib.request.urlopen(request, timeout=120) as response:
-    content = response.read()
-  output_path = output_directory / file_name
-  if output_path.exists() and output_path.read_bytes() == content:
-    print(f"Up to date {output_path}")
-  else:
-    output_path.write_bytes(content)
-    print(f"Wrote {output_path} ({len(content)} bytes)")
+  try:
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=60) as response:
+      content = response.read()
+    output_path = output_directory / file_name
+    if output_path.exists() and output_path.read_bytes() == content:
+      print(f"Up to date {output_path}")
+    else:
+      output_path.write_bytes(content)
+      print(f"Wrote {output_path} ({len(content)} bytes)")
+  except Exception as error:
+    print(f"Warning: could not update {file_name}: {error}")
