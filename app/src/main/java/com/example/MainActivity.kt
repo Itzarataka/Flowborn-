@@ -50,7 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -85,13 +85,13 @@ import com.example.data.provider.MediaDataNormalizer
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.MediaKind
 import com.example.domain.model.ProviderSwitchPhase
-import com.example.ui.components.AccountConnectDialog
 import com.example.ui.components.CrossProviderMatchDialog
 import com.example.ui.components.KitsuConnectDialog
 import com.example.ui.components.ProviderLogoMark
 import com.example.ui.components.ProviderSwitcherPanel
 import com.example.ui.components.ProviderSwitchOverlay
 import com.example.ui.components.ProviderToastBanner
+import com.example.ui.components.openOAuthPage
 import com.example.ui.components.rememberReducedMotionEnabled
 import com.example.ui.components.brandAccent
 import com.example.ui.navigation.DetailsRoute
@@ -252,6 +252,7 @@ private fun FlowbornRootScaffold(container: AppContainer) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDest = backStackEntry?.destination
     val colors = LocalFlowbornColors.current
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
     val activeProvider by container.apiProviderManager.activeProvider.collectAsStateWithLifecycle()
@@ -271,7 +272,6 @@ private fun FlowbornRootScaffold(container: AppContainer) {
 
     var isProviderSwitcherOpen by remember { mutableStateOf(false) }
     var connectProvider by remember { mutableStateOf<ApiProvider?>(null) }
-    var panelClientIdRevision by remember { mutableStateOf(0) }
     var isPanelKitsuSigningIn by remember { mutableStateOf(false) }
     val authStateMap by container.apiProviderManager.authStateMap.collectAsStateWithLifecycle()
     val reducedMotion = rememberReducedMotionEnabled()
@@ -697,7 +697,21 @@ private fun FlowbornRootScaffold(container: AppContainer) {
             },
             onConnectProvider = { provider ->
                 isProviderSwitcherOpen = false
-                connectProvider = provider
+                if (provider == ApiProvider.KITSU) {
+                    connectProvider = provider
+                } else {
+                    val url = when (provider) {
+                        ApiProvider.ANILIST -> container.providerSettingsManager.buildAniListOAuthUrl()
+                        ApiProvider.MAL -> container.providerSettingsManager.buildMalPkceAuthUrl()
+                        ApiProvider.KITSU -> null
+                    }
+                    if (url.isNullOrBlank() || !openOAuthPage(context, url)) {
+                        container.apiProviderManager.postToast(
+                            "Could not open ${provider.displayName} sign-in in a browser",
+                            isError = true,
+                        )
+                    }
+                }
             },
             onDisconnectProvider = { provider ->
                 container.providerSettingsManager.disconnectProviderAuth(provider)
@@ -742,30 +756,6 @@ private fun FlowbornRootScaffold(container: AppContainer) {
                     },
                     onDismiss = { connectProvider = null },
                 )
-            } else {
-                key(provider.id, panelClientIdRevision) {
-                    AccountConnectDialog(
-                        accountName = provider.displayName,
-                        accountId = provider.id,
-                        accent = provider.brandAccent(),
-                        logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
-                        unavailableReason = container.providerSettingsManager.signInUnavailableReason(provider),
-                        buildAuthUrl = {
-                            when (provider) {
-                                ApiProvider.ANILIST -> container.providerSettingsManager.buildAniListOAuthUrl()
-                                ApiProvider.MAL -> container.providerSettingsManager.buildMalPkceAuthUrl()
-                                ApiProvider.KITSU -> null
-                            }
-                        },
-                        onLaunched = { connectProvider = null },
-                        onDismiss = { connectProvider = null },
-                        clientIdValue = container.providerSettingsManager.getEffectiveClientId(provider),
-                        onSaveClientId = { value ->
-                            container.providerSettingsManager.setManualClientId(provider, value)
-                            panelClientIdRevision++
-                        },
-                    )
-                }
             }
         }
 

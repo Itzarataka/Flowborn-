@@ -23,8 +23,8 @@ android {
 
     // Public OAuth client identifiers (never secrets). They can also be entered
     // in-app when connecting an account if a build was not configured with them.
-    buildConfigField("String", "MAL_CLIENT_ID", oauthBuildValue("MAL_CLIENT_ID"))
-    buildConfigField("String", "ANILIST_CLIENT_ID", oauthBuildValue("ANILIST_CLIENT_ID"))
+    buildConfigField("String", "MAL_CLIENT_ID", oauthBuildValue("MAL_CLIENT_ID", "d918f223b1f902dbbd9067d983bfac79"))
+    buildConfigField("String", "ANILIST_CLIENT_ID", oauthBuildValue("ANILIST_CLIENT_ID", "59370"))
     buildConfigField("String", "DISCORD_CLIENT_ID", oauthBuildValue("DISCORD_CLIENT_ID"))
     buildConfigField("String", "KITSU_CLIENT_ID", oauthBuildValue("KITSU_CLIENT_ID"))
     buildConfigField("String", "KITSU_CLIENT_SECRET", oauthBuildValue("KITSU_CLIENT_SECRET"))

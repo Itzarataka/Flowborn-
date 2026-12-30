@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,8 +63,9 @@ import com.example.data.local.LibraryEntity
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.MediaKind
 import com.example.domain.model.ReadingStatus
-import com.example.ui.components.AccountConnectDialog
 import com.example.ui.components.EmptyOrRetryCard
+import com.example.ui.components.KitsuConnectDialog
+import com.example.ui.components.openOAuthPage
 import com.example.ui.components.KindBadge
 import com.example.ui.components.ProviderSwitcherToolbarButton
 import com.example.ui.components.brandAccent
@@ -87,7 +89,9 @@ fun LibraryScreen(
         label = "libraryProviderAccent",
     )
 
-    var connectDialogProvider by remember { mutableStateOf<ApiProvider?>(null) }
+    val context = LocalContext.current
+    val isKitsuSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
+    var showKitsuConnect by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -161,7 +165,16 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .height(34.dp)
                                     .clip(CircleShape)
-                                    .clickable { connectDialogProvider = provider }
+                                    .clickable {
+                                        if (provider == ApiProvider.KITSU) {
+                                            showKitsuConnect = true
+                                        } else {
+                                            val url = viewModel.buildOAuthUrl(provider)
+                                            if (url.isNullOrBlank() || !openOAuthPage(context, url)) {
+                                                viewModel.reportBrowserLaunchFailure(provider)
+                                            }
+                                        }
+                                    }
                                     .testTag("library_tracker_pill_${provider.id}"),
                             ) {
                                 Row(
@@ -429,16 +442,18 @@ fun LibraryScreen(
         }
     }
 
-    connectDialogProvider?.let { provider ->
-        AccountConnectDialog(
-            accountName = provider.displayName,
-            accountId = provider.id,
-            accent = provider.brandAccent(),
-            logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
-            unavailableReason = viewModel.signInUnavailableReason(provider),
-            buildAuthUrl = { viewModel.buildOAuthUrl(provider) },
-            onLaunched = { connectDialogProvider = null },
-            onDismiss = { connectDialogProvider = null },
+    if (showKitsuConnect) {
+        KitsuConnectDialog(
+            accent = ApiProvider.KITSU.brandAccent(),
+            logo = { logoSize -> ProviderLogoMark(provider = ApiProvider.KITSU, size = logoSize) },
+            isSigningIn = isKitsuSigningIn,
+            onSignIn = { username, password, onFinished ->
+                viewModel.signInKitsu(username, password) { ok ->
+                    if (ok) showKitsuConnect = false
+                    onFinished(ok)
+                }
+            },
+            onDismiss = { showKitsuConnect = false },
         )
     }
 }

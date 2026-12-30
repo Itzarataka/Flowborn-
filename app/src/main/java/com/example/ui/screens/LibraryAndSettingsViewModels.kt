@@ -55,6 +55,8 @@ class LibraryViewModel(
     private val statusFilter = MutableStateFlow<ReadingStatus?>(null)
     private val kindFilter = MutableStateFlow(MediaKind.ALL)
     private val historyTab = MutableStateFlow(false)
+    private val _isSigningIn = MutableStateFlow(false)
+    val isSigningIn: StateFlow<Boolean> = _isSigningIn.asStateFlow()
 
     private val providerPairFlow = combine(
         apiProviderManager.activeProvider,
@@ -136,13 +138,42 @@ class LibraryViewModel(
         }
     }
 
-    fun signInUnavailableReason(provider: ApiProvider): String? =
-        apiProviderManager.settingsManager.signInUnavailableReason(provider)
-
     fun buildOAuthUrl(provider: ApiProvider): String? = when (provider) {
         ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl()
         ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl()
         ApiProvider.KITSU -> null
+    }
+
+    fun reportBrowserLaunchFailure(provider: ApiProvider) {
+        apiProviderManager.postToast(
+            "Could not open ${provider.displayName} sign-in in a browser",
+            isError = true,
+        )
+    }
+
+    fun signInKitsu(
+        usernameOrEmail: String,
+        password: String,
+        onFinished: (Boolean) -> Unit = {},
+    ) {
+        if (_isSigningIn.value) return
+        viewModelScope.launch {
+            _isSigningIn.value = true
+            val result = apiProviderManager.settingsManager.signInKitsu(usernameOrEmail, password)
+            _isSigningIn.value = false
+            result.onSuccess { state ->
+                apiProviderManager.postToast(
+                    "Connected Kitsu as ${state.username ?: "Kitsu Member"}",
+                    isError = false,
+                )
+                onFinished(true)
+                trackerSyncManager.syncBidirectional(pushLocal = false)
+                    .onSuccess { summary -> apiProviderManager.postToast(summary, isError = false) }
+            }.onFailure { err ->
+                apiProviderManager.postToast(err.message ?: "Kitsu sign-in failed", isError = true)
+                onFinished(false)
+            }
+        }
     }
 
     private data class LibraryTrackerMeta(
@@ -374,18 +405,6 @@ class SettingsViewModel(
 
     fun signInUnavailableReason(provider: ApiProvider): String? =
         apiProviderManager.settingsManager.signInUnavailableReason(provider)
-
-    fun getEffectiveClientId(provider: ApiProvider): String =
-        apiProviderManager.settingsManager.getEffectiveClientId(provider)
-
-    fun setManualClientId(provider: ApiProvider, clientId: String) {
-        apiProviderManager.settingsManager.setManualClientId(provider, clientId)
-        _statusBanner.value = if (clientId.isBlank()) {
-            "${provider.displayName} client ID cleared"
-        } else {
-            "${provider.displayName} client ID saved"
-        }
-    }
 
     fun buildOAuthUrl(provider: ApiProvider): String? = when (provider) {
         ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl()

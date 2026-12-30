@@ -3,7 +3,6 @@ package com.example.ui.screens
 import com.example.ui.components.FlowbornIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.key
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,11 +66,11 @@ import com.example.domain.model.ProviderAuthState
 import com.example.domain.model.ProviderConnectionStatus
 import com.example.domain.model.ProviderHealthInfo
 import com.example.domain.model.ReaderMode
-import com.example.ui.components.AccountConnectDialog
 import com.example.ui.components.KitsuConnectDialog
 import com.example.ui.components.ProviderLogoMark
 import com.example.ui.components.ProviderSwitcherToolbarButton
 import com.example.ui.components.brandAccent
+import com.example.ui.components.openOAuthPage
 import com.example.ui.components.statusColor
 import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.LocalFlowbornColors
@@ -79,6 +79,7 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -101,8 +102,8 @@ fun SettingsScreen(
     val colors = LocalFlowbornColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    var connectDialogAccount by remember { mutableStateOf<ConnectAccount?>(null) }
-    var clientIdRevision by remember { mutableStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
+    var showKitsuConnect by remember { mutableStateOf(false) }
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri -> uri?.let(viewModel::exportBackup) }
@@ -255,7 +256,20 @@ fun SettingsScreen(
                             auth = authStateMap[provider],
                             isTracker = true,
                             logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
-                            onConnect = { connectDialogAccount = ConnectAccount.Tracker(provider) },
+                            onConnect = {
+                                if (provider == ApiProvider.KITSU) {
+                                    showKitsuConnect = true
+                                } else {
+                                    val url = viewModel.buildOAuthUrl(provider)
+                                    if (url.isNullOrBlank() || !openOAuthPage(context, url)) {
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                "Could not open ${provider.displayName} sign-in in a browser"
+                                            )
+                                        }
+                                    }
+                                }
+                            },
                             onDisconnect = { viewModel.disconnectProviderAuth(provider) },
                         )
                         if (idx < ApiProvider.entries.lastIndex) {
@@ -660,48 +674,20 @@ fun SettingsScreen(
         }
     }
 
-    when (val target = connectDialogAccount) {
-        is ConnectAccount.Tracker -> {
-            val provider = target.provider
-            if (provider == ApiProvider.KITSU) {
-                KitsuConnectDialog(
-                    accent = provider.brandAccent(),
-                    logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
-                    isSigningIn = isSigningIn,
-                    onSignIn = { username, password, onFinished ->
-                        viewModel.signInKitsu(username, password) { ok ->
-                            if (ok) connectDialogAccount = null
-                            onFinished(ok)
-                        }
-                    },
-                    onDismiss = { connectDialogAccount = null },
-                )
-            } else {
-                key(provider.id, clientIdRevision) {
-                    AccountConnectDialog(
-                        accountName = provider.displayName,
-                        accountId = provider.id,
-                        accent = provider.brandAccent(),
-                        logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
-                        unavailableReason = viewModel.signInUnavailableReason(provider),
-                        buildAuthUrl = { viewModel.buildOAuthUrl(provider) },
-                        onLaunched = { connectDialogAccount = null },
-                        onDismiss = { connectDialogAccount = null },
-                        clientIdValue = viewModel.getEffectiveClientId(provider),
-                        onSaveClientId = { value ->
-                            viewModel.setManualClientId(provider, value)
-                            clientIdRevision++
-                        },
-                    )
+    if (showKitsuConnect) {
+        KitsuConnectDialog(
+            accent = ApiProvider.KITSU.brandAccent(),
+            logo = { logoSize -> ProviderLogoMark(provider = ApiProvider.KITSU, size = logoSize) },
+            isSigningIn = isSigningIn,
+            onSignIn = { username, password, onFinished ->
+                viewModel.signInKitsu(username, password) { ok ->
+                    if (ok) showKitsuConnect = false
+                    onFinished(ok)
                 }
-            }
-        }
-        null -> Unit
+            },
+            onDismiss = { showKitsuConnect = false },
+        )
     }
-}
-
-private sealed interface ConnectAccount {
-    data class Tracker(val provider: ApiProvider) : ConnectAccount
 }
 
 @Composable

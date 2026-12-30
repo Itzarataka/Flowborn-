@@ -110,13 +110,13 @@ class ProviderSettingsManager(
     }
 
     fun getEffectiveClientId(provider: ApiProvider): String {
-        val runtime = prefs.getString("${provider.id}_client_id", null)?.trim().orEmpty()
-        if (runtime.isNotBlank()) return runtime
-        return when (provider) {
+        val builtIn = when (provider) {
             ApiProvider.ANILIST -> BuildConfig.ANILIST_CLIENT_ID.trim()
             ApiProvider.MAL -> BuildConfig.MAL_CLIENT_ID.trim()
             ApiProvider.KITSU -> BuildConfig.KITSU_CLIENT_ID.trim()
         }
+        if (builtIn.isNotBlank()) return builtIn
+        return prefs.getString("${provider.id}_client_id", null)?.trim().orEmpty()
     }
 
     fun setManualClientId(provider: ApiProvider, clientId: String) {
@@ -131,7 +131,7 @@ class ProviderSettingsManager(
 
     fun signInUnavailableReason(provider: ApiProvider): String? = when (provider) {
         ApiProvider.ANILIST, ApiProvider.MAL -> if (getEffectiveClientId(provider).isBlank()) {
-            "Add your ${provider.displayName} public Client ID below to enable official sign-in."
+            "${provider.displayName} sign-in is not configured in this build."
         } else {
             null
         }
