@@ -54,11 +54,9 @@ data class ReaderSettings(
     val direction: ReaderDirection = ReaderDirection.TOP_TO_BOTTOM,
     val dualPage: DualPageMode = DualPageMode.NONE,
     val overScrollChapter: Boolean = true,
-    val trueColors: Boolean = false,
-    val imageRotation: Boolean = true,
+    val trueColors: Boolean = true,
     val cropBorders: Boolean = false,
-    val spacedPages: Boolean = true,
-    val hideScrollBar: Boolean = false,
+    val spacedPages: Boolean = false,
     val hidePage: Boolean = false,
     val horizontalSize: Boolean = true,
     val keepScreenOn: Boolean = false,
@@ -71,6 +69,16 @@ data class ReaderSettings(
 ) {
     fun normalized(): ReaderSettings = copy(
         imageQuality = ((imageQuality / 5f).toInt() * 5).coerceIn(10, 100),
+        direction = when (layout) {
+            ReaderLayout.CONTINUOUS_STRIP, ReaderLayout.VERTICAL_PAGE -> when (direction) {
+                ReaderDirection.LEFT_TO_RIGHT, ReaderDirection.RIGHT_TO_LEFT -> ReaderDirection.TOP_TO_BOTTOM
+                else -> direction
+            }
+            ReaderLayout.DUAL_PAGE -> when (direction) {
+                ReaderDirection.TOP_TO_BOTTOM, ReaderDirection.BOTTOM_TO_TOP -> ReaderDirection.LEFT_TO_RIGHT
+                else -> direction
+            }
+        },
     )
 
     fun toLegacyReaderMode(): ReaderMode = when (layout) {

@@ -22,6 +22,7 @@ import com.example.domain.model.ReaderSettings
 import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "flowborn_settings")
@@ -69,10 +70,8 @@ class SettingsPreferences(private val context: Context) {
         val READER_DUAL_PAGE = stringPreferencesKey("reader_dual_page")
         val READER_OVER_SCROLL = booleanPreferencesKey("reader_over_scroll_chapter")
         val READER_TRUE_COLORS = booleanPreferencesKey("reader_true_colors")
-        val READER_IMAGE_ROTATION = booleanPreferencesKey("reader_image_rotation")
         val READER_CROP_BORDERS = booleanPreferencesKey("reader_crop_borders")
         val READER_SPACED_PAGES = booleanPreferencesKey("reader_spaced_pages")
-        val READER_HIDE_SCROLL_BAR = booleanPreferencesKey("reader_hide_scroll_bar")
         val READER_HIDE_PAGE = booleanPreferencesKey("reader_hide_page")
         val READER_HORIZONTAL_SIZE = booleanPreferencesKey("reader_horizontal_size")
         val READER_KEEP_SCREEN_ON = booleanPreferencesKey("reader_keep_screen_on")
@@ -82,6 +81,28 @@ class SettingsPreferences(private val context: Context) {
         val READER_DATA_SAVER_MODE = stringPreferencesKey("reader_data_saver_mode")
         val READER_IMAGE_QUALITY = intPreferencesKey("reader_image_quality")
         val READER_SKIP_JPEG = booleanPreferencesKey("reader_skip_jpeg")
+    }
+
+    suspend fun settingsFlowSnapshot(): UserSettings = settingsFlow.first()
+
+    suspend fun applyBackupSettings(settings: UserSettings) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = settings.themeMode.key
+            prefs[Keys.ACCENT_PRESET] = settings.accentPreset.key
+            prefs[Keys.DYNAMIC_COLOR] = settings.useDynamicColor
+            prefs[Keys.READER_MODE] = settings.readerMode.key
+            prefs[Keys.DATA_SAVER] = settings.dataSaver
+            prefs[Keys.PREFERRED_LANGUAGE] = settings.preferredLanguage
+            prefs[Keys.DISABLED_SOURCES] = settings.disabledSources
+            prefs[Keys.PREFERRED_PROVIDER] = settings.preferredProvider.id
+            prefs[Keys.ACTIVE_PROVIDER] = settings.activeProvider.id
+            prefs[Keys.AUTO_FALLBACK] = settings.autoFallbackEnabled
+            prefs[Keys.AUTO_TRACKER_SYNC] = settings.autoTrackerSync
+            prefs[Keys.NOVEL_FONT_SIZE] = settings.novelFontSizeSp.coerceIn(13f, 26f)
+            prefs[Keys.NOVEL_SERIF] = settings.novelSerif
+            prefs[Keys.NOVEL_THEME] = settings.novelTheme.key
+            prefs.writeReaderSettings(settings.reader)
+        }
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -97,7 +118,9 @@ class SettingsPreferences(private val context: Context) {
             preferredLanguage = prefs[Keys.PREFERRED_LANGUAGE] ?: "en",
             disabledSources = prefs[Keys.DISABLED_SOURCES] ?: emptySet(),
             preferredProvider = ApiProvider.fromId(prefs[Keys.PREFERRED_PROVIDER]),
-            activeProvider = ApiProvider.fromId(prefs[Keys.ACTIVE_PROVIDER] ?: prefs[Keys.PREFERRED_PROVIDER]),
+            activeProvider = ApiProvider.fromId(
+                prefs[Keys.ACTIVE_PROVIDER] ?: prefs[Keys.PREFERRED_PROVIDER]
+            ),
             autoFallbackEnabled = prefs[Keys.AUTO_FALLBACK] ?: true,
             autoTrackerSync = prefs[Keys.AUTO_TRACKER_SYNC] ?: true,
             lastTrackerSyncMs = prefs[Keys.LAST_TRACKER_SYNC_MS] ?: 0L,
@@ -132,11 +155,9 @@ class SettingsPreferences(private val context: Context) {
             direction = direction,
             dualPage = DualPageMode.fromKey(prefs[Keys.READER_DUAL_PAGE]),
             overScrollChapter = prefs[Keys.READER_OVER_SCROLL] ?: true,
-            trueColors = prefs[Keys.READER_TRUE_COLORS] ?: false,
-            imageRotation = prefs[Keys.READER_IMAGE_ROTATION] ?: true,
+            trueColors = prefs[Keys.READER_TRUE_COLORS] ?: true,
             cropBorders = prefs[Keys.READER_CROP_BORDERS] ?: false,
-            spacedPages = prefs[Keys.READER_SPACED_PAGES] ?: true,
-            hideScrollBar = prefs[Keys.READER_HIDE_SCROLL_BAR] ?: false,
+            spacedPages = prefs[Keys.READER_SPACED_PAGES] ?: false,
             hidePage = prefs[Keys.READER_HIDE_PAGE] ?: false,
             horizontalSize = prefs[Keys.READER_HORIZONTAL_SIZE] ?: true,
             keepScreenOn = prefs[Keys.READER_KEEP_SCREEN_ON] ?: false,
@@ -147,7 +168,7 @@ class SettingsPreferences(private val context: Context) {
             imageQuality = (prefs[Keys.READER_IMAGE_QUALITY] ?: 100)
                 .coerceIn(ReaderSettings.MIN_QUALITY, ReaderSettings.MAX_QUALITY),
             skipJpeg = prefs[Keys.READER_SKIP_JPEG] ?: false,
-        )
+        ).normalized()
     }
 
     private fun MutablePreferences.writeReaderSettings(settings: ReaderSettings) {
@@ -157,10 +178,8 @@ class SettingsPreferences(private val context: Context) {
         this[Keys.READER_DUAL_PAGE] = normalized.dualPage.key
         this[Keys.READER_OVER_SCROLL] = normalized.overScrollChapter
         this[Keys.READER_TRUE_COLORS] = normalized.trueColors
-        this[Keys.READER_IMAGE_ROTATION] = normalized.imageRotation
         this[Keys.READER_CROP_BORDERS] = normalized.cropBorders
         this[Keys.READER_SPACED_PAGES] = normalized.spacedPages
-        this[Keys.READER_HIDE_SCROLL_BAR] = normalized.hideScrollBar
         this[Keys.READER_HIDE_PAGE] = normalized.hidePage
         this[Keys.READER_HORIZONTAL_SIZE] = normalized.horizontalSize
         this[Keys.READER_KEEP_SCREEN_ON] = normalized.keepScreenOn

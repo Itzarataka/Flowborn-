@@ -36,17 +36,6 @@ class ExtensionRepository(
             tags = listOf("Built-in", "Catalog"),
             fromEverythingMoe = false,
         ),
-        SourceExtension(
-            id = "jikan_manga",
-            name = "MyAnimeList / Jikan Index",
-            subtitle = "Resilient metadata mirror for Manga, Manhwa & Light Novels",
-            supportedKinds = listOf(MediaKind.MANGA, MediaKind.MANHWA, MediaKind.MANHUA, MediaKind.LIGHT_NOVEL),
-            language = "Global",
-            isEnabled = true,
-            baseUrl = "https://api.jikan.moe/v4/top/manga?limit=1",
-            tags = listOf("Built-in", "Fallback"),
-            fromEverythingMoe = false,
-        ),
     )
 
     private val scrapedState = MutableStateFlow<List<SourceExtension>>(emptyList())

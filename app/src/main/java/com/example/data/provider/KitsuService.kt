@@ -77,8 +77,8 @@ private data class KitsuImageMap(
 )
 
 /**
- * Direct fast Kitsu client backed by `https://kitsu.app/api/graphql` (~250ms)
- * and concurrent sparse-fieldset `https://kitsu.app/api/edge` queries (~1s parallel).
+ * Direct fast Kitsu client backed by `https://kitsu.io/api/graphql` (~250ms)
+ * and concurrent sparse-fieldset `https://kitsu.io/api/edge` queries (~1s parallel).
  */
 class KitsuService(
     private val client: OkHttpClient,
@@ -552,8 +552,8 @@ class KitsuService(
         input.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
 
     companion object {
-        private const val KITSU_GRAPHQL_URL = "https://kitsu.app/api/graphql"
-        private const val KITSU_EDGE_BASE = "https://kitsu.app/api/edge"
+        private const val KITSU_GRAPHQL_URL = "https://kitsu.io/api/graphql"
+        private const val KITSU_EDGE_BASE = "https://kitsu.io/api/edge"
         private const val DESKTOP_CHROME_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         private const val SPARSE_FIELDS =

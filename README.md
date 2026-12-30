@@ -1,6 +1,10 @@
 # Flowborn
 
-A clean, modern manga, manhwa and webtoon reader for Android. Flowborn provides a fast chapter reader, light-novel reader, library tracking, and offline-resilient caching, all in a dark-first visual system.
+Flowborn is an Android app for discovering and reading manga, manhwa, manhua, and light novels with AniList, MyAnimeList (MAL), and Kitsu metadata, real tracker accounts, and in-app chapter sources.
+
+## About the App
+
+Flowborn combines independently cached AniList, MAL, and Kitsu catalogs, a fast chapter reader, a light-novel reader, local library progress, two-way tracker sync, and offline-resilient caching. Library/history/settings backup uses Android's file picker so backups stay offline and under your control. The app is built with Kotlin and Jetpack Compose, with a dark-first visual system and a lavender accent theme.
 
 ## Download
 
@@ -10,15 +14,30 @@ Release assets use the name `Flowborn-release.apk`. These are optimized release 
 
 > The GitHub `latest` download shortcut only resolves to the newest non-prerelease. While Flowborn is in beta, use the Releases page and choose the newest `v*-beta*` tag.
 
+## What's New
+
+### v1.2.0-beta-1
+
+- Restored live AniList, MyAnimeList, and Kitsu providers with independent sessions, caches, health checks, and automatic failover.
+- Premium provider switcher with account connection status, login/logout controls, and a full-workspace scale/fade/slide transition.
+- Real AniList implicit OAuth, MAL OAuth 2.0 + PKCE, and Kitsu direct OAuth password sign-in with encrypted token storage.
+- Offline backup export/import through Android's Storage Access Framework, covering library, history, and settings without account tokens.
+- Brought back two-way tracker sync across connected accounts while keeping newer local progress safe.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use the newest section of that file.
+
 ## Features
 
-- Browse and search manga, manhwa, manhua, and light novels across multiple providers.
-- Switch metadata providers without losing your place.
+- Browse and search manga, manhwa, manhua, and light novels from AniList, MyAnimeList, and Kitsu.
+- Switch providers from a modern animated panel with health status and account controls.
+- Connect AniList, MAL, or Kitsu accounts with independent encrypted sessions.
+- Sync library progress and reading status both ways with connected trackers.
 - Read chapters with configurable reading modes, page fit, and pinch-to-zoom.
 - Read light novels in the built-in prose reader with reader settings.
 - Save titles, track reading status, and resume from chapter history.
-- Connect tracker accounts and sync library progress.
-- Cache catalog data for fast startup and offline-resilient browsing.
+- Export and import offline JSON backups for library, history, and settings.
+- Cache catalog data per provider for fast startup and offline-resilient browsing.
+- Watch trailers and discover related recommendations.
 - Use dark or light appearance with selectable accent themes.
 
 ## Build from Source
@@ -38,6 +57,17 @@ export ANDROID_SDK_ROOT=/path/to/android-sdk
 The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
 
 Before tagging a release, update `versionCode` and `versionName` in `app/build.gradle.kts`.
+
+## OAuth Configuration
+
+AniList and MyAnimeList use public OAuth client IDs registered with the redirect URI `flowborn://oauth/callback`. Provide them at build time (preferred) or enter them in-app from the provider connection dialog:
+
+```bash
+export ANILIST_CLIENT_ID=your_anilist_client_id
+export MAL_CLIENT_ID=your_mal_client_id
+```
+
+Kitsu uses Kitsu's documented direct OAuth password grant, so no client setup is required. Tokens are encrypted with Android Keystore; backups never include account tokens.
 
 ## Release Signing
 
@@ -59,26 +89,6 @@ The GitHub Actions release workflow can use these repository secrets:
 - `KEY_PASSWORD` — key password
 
 If `RELEASE_KEYSTORE_BASE64` is not configured, CI creates a temporary signing key so the release build can still complete. APKs signed with that temporary key cannot update a build signed with a different key, so configure the secrets before publishing regular updates.
-
-## OAuth Configuration
-
-Provider client IDs are public app identifiers, not secrets. Set them before building if you want provider sign-in to work in your own APK:
-
-```bash
-export MAL_CLIENT_ID=your-mal-client-id
-export ANILIST_CLIENT_ID=your-anilist-client-id
-export DISCORD_CLIENT_ID=your-discord-client-id
-```
-
-Register this redirect URI with each provider:
-
-```text
-flowborn://oauth/callback
-```
-
-Flowborn opens each provider's official authorization page in a Custom Tab. AniList uses its official implicit grant, MyAnimeList uses Authorization Code with PKCE (plain, public client), and Discord uses Authorization Code with PKCE (S256, `identify` scope). No client secret is embedded in the APK and users are never asked for tokens.
-
-Kitsu does not currently expose a third-party authorization-code or PKCE flow. Its only user token grant requires collecting credentials directly, so Flowborn does not offer a Kitsu connect flow.
 
 ## Verification
 

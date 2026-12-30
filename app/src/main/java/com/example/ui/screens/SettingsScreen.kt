@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import com.example.ui.components.FlowbornIcons
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.key
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,8 +67,7 @@ import com.example.domain.model.ProviderConnectionStatus
 import com.example.domain.model.ProviderHealthInfo
 import com.example.domain.model.ReaderMode
 import com.example.ui.components.AccountConnectDialog
-import com.example.ui.components.DiscordAccent
-import com.example.ui.components.DiscordLogoMark
+import com.example.ui.components.KitsuConnectDialog
 import com.example.ui.components.ProviderLogoMark
 import com.example.ui.components.ProviderSwitcherToolbarButton
 import com.example.ui.components.brandAccent
@@ -74,7 +76,9 @@ import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.LocalFlowbornColors
 import com.example.ui.theme.ThemeMode
 import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,16 +93,22 @@ fun SettingsScreen(
     val autoFallback by viewModel.autoFallbackEnabled.collectAsStateWithLifecycle()
     val healthMap by viewModel.healthMap.collectAsStateWithLifecycle()
     val authStateMap by viewModel.authStateMap.collectAsStateWithLifecycle()
-    val discordAuthState by viewModel.discordAuthState.collectAsStateWithLifecycle()
     val syncStatus by viewModel.trackerSyncStatus.collectAsStateWithLifecycle()
-    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val testingProvider by viewModel.testingProvider.collectAsStateWithLifecycle()
     val isSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
+    val isBackupBusy by viewModel.isBackupBusy.collectAsStateWithLifecycle()
 
     val colors = LocalFlowbornColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var connectDialogAccount by remember { mutableStateOf<ConnectAccount?>(null) }
+    var clientIdRevision by remember { mutableStateOf(0) }
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> uri?.let(viewModel::exportBackup) }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(viewModel::importBackup) }
 
     LaunchedEffect(banner) {
         banner?.let {
@@ -253,129 +263,84 @@ fun SettingsScreen(
                         }
                     }
 
-                    HorizontalDivider(color = colors.mist.copy(alpha = 0.06f))
-
-                    AccountRow(
-                        name = "Discord",
-                        accountKey = "DISCORD",
-                        accent = DiscordAccent,
-                        auth = discordAuthState,
-                        isTracker = false,
-                        logo = { logoSize -> DiscordLogoMark(size = logoSize) },
-                        onConnect = { connectDialogAccount = ConnectAccount.Discord },
-                        onDisconnect = viewModel::disconnectDiscord,
-                    )
                 }
             }
 
-            // 2. Cloud Backup & Google Account
+            // 2. Offline Backup & Restore (SAF, no cloud account)
             item {
                 SettingsSection(
-                    eyebrow = "Firebase Cloud Backup",
-                    title = "Google Account Sync",
+                    eyebrow = "Offline Backup",
+                    title = "Local Backup & Restore",
                 ) {
-                    if (currentUser != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = FlowbornIcons.CloudCheck,
-                                contentDescription = "Cloud sync active",
-                                tint = colors.success,
-                                modifier = Modifier.size(28.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = FlowbornIcons.Account,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(30.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Library, History & Settings",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.mist,
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = currentUser?.displayName?.ifBlank { null } ?: "Signed-in Reader",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.mist,
-                                )
-                                Text(
-                                    text = currentUser?.email ?: "Syncing provider prefs & reading progress",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.mistMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = viewModel::signOutGoogle,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.14f)),
-                                modifier = Modifier.testTag("google_signout_button"),
-                            ) {
-                                Text("Sign Out", color = colors.mist)
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = FlowbornIcons.Account,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(30.dp),
+                            Text(
+                                text = "Export a JSON backup to a file you choose, or restore one without overwriting newer local progress. OAuth tokens are never included.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.mistMuted,
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Back up Library & Preferences",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.mist,
-                                )
-                                Text(
-                                    text = "Sign in to sync bookmarks, history, and settings across devices.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.mistMuted,
-                                )
-                            }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                                exportBackupLauncher.launch("flowborn-backup-$stamp.json")
+                            },
+                            enabled = !isBackupBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.ink,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("backup_export_button"),
                         ) {
-                            Button(
-                                onClick = { viewModel.signInWithGoogle(context) },
-                                enabled = !isSigningIn,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.accent,
-                                    contentColor = colors.ink,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("google_signin_button"),
-                            ) {
-                                if (isSigningIn) {
-                                    CircularProgressIndicator(
-                                        color = colors.ink,
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                }
-                                Text("Google", fontWeight = FontWeight.Bold)
+                            if (isBackupBusy) {
+                                CircularProgressIndicator(
+                                    color = colors.ink,
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    val activity = context as? android.app.Activity
-                                    if (activity != null) viewModel.signInWithGitHub(activity)
-                                },
-                                enabled = !isSigningIn,
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.2f)),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("github_signin_button"),
-                            ) {
-                                Text("GitHub", color = colors.mist, fontWeight = FontWeight.Bold)
-                            }
+                            Text("Export Backup", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                importBackupLauncher.launch(
+                                    arrayOf("application/json", "text/*", "application/octet-stream")
+                                )
+                            },
+                            enabled = !isBackupBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.2f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("backup_import_button"),
+                        ) {
+                            Text("Import Backup", color = colors.mist, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -652,42 +617,42 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
 
-                item {
-                    SettingsSection(
-                        eyebrow = "Flowborn",
-                        title = "About",
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                SettingsSection(
+                    eyebrow = "Flowborn",
+                    title = "About",
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Flowborn is a focused reading companion for manga, manhwa, manhua, and light novels.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.mist,
+                        )
+                        Text(
+                            text = "Discover titles, organize your library, track reading progress, and switch between connected services in one place.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.mistMuted,
+                        )
+                        HorizontalDivider(
+                            color = colors.mist.copy(alpha = 0.08f),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text(
-                                text = "Flowborn is a focused reading companion for manga, manhwa, manhua, and light novels.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.mist,
-                            )
-                            Text(
-                                text = "Discover titles, organize your library, track reading progress, and switch between connected services in one place.",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "Version",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.mistMuted,
                             )
-                            HorizontalDivider(
-                                color = colors.mist.copy(alpha = 0.08f),
+                            Text(
+                                text = BuildConfig.VERSION_NAME,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.mist,
+                                fontWeight = FontWeight.Bold,
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = "Version",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.mistMuted,
-                                )
-                                Text(
-                                    text = BuildConfig.VERSION_NAME,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.mist,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
                         }
                     }
                 }
@@ -698,34 +663,45 @@ fun SettingsScreen(
     when (val target = connectDialogAccount) {
         is ConnectAccount.Tracker -> {
             val provider = target.provider
-            AccountConnectDialog(
-                accountName = provider.displayName,
-                accountId = provider.id,
-                accent = provider.brandAccent(),
-                logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
-                unavailableReason = viewModel.signInUnavailableReason(provider),
-                buildAuthUrl = { viewModel.buildOAuthUrl(provider) },
-                onLaunched = { connectDialogAccount = null },
-                onDismiss = { connectDialogAccount = null },
-            )
+            if (provider == ApiProvider.KITSU) {
+                KitsuConnectDialog(
+                    accent = provider.brandAccent(),
+                    logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
+                    isSigningIn = isSigningIn,
+                    onSignIn = { username, password, onFinished ->
+                        viewModel.signInKitsu(username, password) { ok ->
+                            if (ok) connectDialogAccount = null
+                            onFinished(ok)
+                        }
+                    },
+                    onDismiss = { connectDialogAccount = null },
+                )
+            } else {
+                key(provider.id, clientIdRevision) {
+                    AccountConnectDialog(
+                        accountName = provider.displayName,
+                        accountId = provider.id,
+                        accent = provider.brandAccent(),
+                        logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
+                        unavailableReason = viewModel.signInUnavailableReason(provider),
+                        buildAuthUrl = { viewModel.buildOAuthUrl(provider) },
+                        onLaunched = { connectDialogAccount = null },
+                        onDismiss = { connectDialogAccount = null },
+                        clientIdValue = viewModel.getEffectiveClientId(provider),
+                        onSaveClientId = { value ->
+                            viewModel.setManualClientId(provider, value)
+                            clientIdRevision++
+                        },
+                    )
+                }
+            }
         }
-        ConnectAccount.Discord -> AccountConnectDialog(
-            accountName = "Discord",
-            accountId = "DISCORD",
-            accent = DiscordAccent,
-            logo = { logoSize -> DiscordLogoMark(size = logoSize) },
-            unavailableReason = viewModel.discordSignInUnavailableReason(),
-            buildAuthUrl = { viewModel.buildDiscordOAuthUrl() },
-            onLaunched = { connectDialogAccount = null },
-            onDismiss = { connectDialogAccount = null },
-        )
         null -> Unit
     }
 }
 
 private sealed interface ConnectAccount {
     data class Tracker(val provider: ApiProvider) : ConnectAccount
-    data object Discord : ConnectAccount
 }
 
 @Composable

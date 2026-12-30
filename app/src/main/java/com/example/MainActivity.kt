@@ -10,6 +10,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -81,10 +84,15 @@ import com.example.data.local.UserSettings
 import com.example.data.provider.MediaDataNormalizer
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.MediaKind
+import com.example.domain.model.ProviderSwitchPhase
+import com.example.ui.components.AccountConnectDialog
 import com.example.ui.components.CrossProviderMatchDialog
-import com.example.ui.components.ProviderSwitchOverlay
+import com.example.ui.components.KitsuConnectDialog
+import com.example.ui.components.ProviderLogoMark
 import com.example.ui.components.ProviderSwitcherPanel
+import com.example.ui.components.ProviderSwitchOverlay
 import com.example.ui.components.ProviderToastBanner
+import com.example.ui.components.rememberReducedMotionEnabled
 import com.example.ui.components.brandAccent
 import com.example.ui.navigation.DetailsRoute
 import com.example.ui.navigation.DiscoverRoute
@@ -251,9 +259,6 @@ private fun FlowbornRootScaffold(container: AppContainer) {
     val switchPhase by container.apiProviderManager.switchPhase.collectAsStateWithLifecycle()
     val toast by container.apiProviderManager.toast.collectAsStateWithLifecycle()
     val pendingConfirmation by container.apiProviderManager.pendingConfirmation.collectAsStateWithLifecycle()
-    val currentUser by container.googleAuthHelper.authStateFlow.collectAsStateWithLifecycle(
-        initialValue = container.googleAuthHelper.currentUser
-    )
     val userSettings by container.settingsPreferences.settingsFlow.collectAsStateWithLifecycle(
         initialValue = UserSettings()
     )
@@ -265,6 +270,50 @@ private fun FlowbornRootScaffold(container: AppContainer) {
     )
 
     var isProviderSwitcherOpen by remember { mutableStateOf(false) }
+    var connectProvider by remember { mutableStateOf<ApiProvider?>(null) }
+    var panelClientIdRevision by remember { mutableStateOf(0) }
+    var isPanelKitsuSigningIn by remember { mutableStateOf(false) }
+    val authStateMap by container.apiProviderManager.authStateMap.collectAsStateWithLifecycle()
+    val reducedMotion = rememberReducedMotionEnabled()
+
+    // Nova-style full-workspace transition: the outgoing workspace scales down and
+    // fades out while connecting, then the incoming workspace scales up and fades in
+    // with a subtle horizontal drift. The NavHost instance itself is never recreated.
+    val workspaceScale = remember { Animatable(1f) }
+    val workspaceAlpha = remember { Animatable(1f) }
+    val workspaceOffsetX = remember { Animatable(0f) }
+    var lastSettledProvider by remember { mutableStateOf(activeProvider) }
+    var wasConnecting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(switchPhase, activeProvider, reducedMotion) {
+        if (reducedMotion) {
+            workspaceScale.snapTo(1f)
+            workspaceAlpha.snapTo(1f)
+            workspaceOffsetX.snapTo(0f)
+            lastSettledProvider = activeProvider
+            wasConnecting = false
+            return@LaunchedEffect
+        }
+        if (switchPhase is ProviderSwitchPhase.Connecting) {
+            wasConnecting = true
+            workspaceScale.animateTo(0.94f, tween(180, easing = FastOutSlowInEasing))
+            workspaceAlpha.animateTo(0.28f, tween(150, easing = FastOutSlowInEasing))
+            workspaceOffsetX.animateTo(-26f, tween(180, easing = FastOutSlowInEasing))
+        } else {
+            val providerChanged = activeProvider != lastSettledProvider
+            if (wasConnecting || providerChanged) {
+                val hadConnectionPhase = wasConnecting
+                wasConnecting = false
+                lastSettledProvider = activeProvider
+                workspaceScale.snapTo(0.95f)
+                workspaceAlpha.snapTo(0f)
+                workspaceOffsetX.snapTo(if (hadConnectionPhase) 30f else 16f)
+                workspaceScale.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+                workspaceAlpha.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+                workspaceOffsetX.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+            }
+        }
+    }
 
     // Quiet background pull from connected trackers (AniList / MAL / Kitsu) on launch when Auto-Sync is enabled.
     // Deferred so the home feed and cover art are not competing for bandwidth during cold start.
@@ -273,37 +322,6 @@ private fun FlowbornRootScaffold(container: AppContainer) {
         delay(3500L)
         if (container.trackerSyncManager.connectedProviders().isNotEmpty()) {
             container.trackerSyncManager.syncBidirectional(pushLocal = false)
-        }
-    }
-
-    // Gate all Firestore listeners behind authenticated user UID
-    LaunchedEffect(currentUser?.uid) {
-        val user = currentUser ?: return@LaunchedEffect
-        val uid = user.uid
-        container.firestoreSyncRepository.saveUserProfile(uid, user.displayName, user.email)
-
-        launch {
-            container.firestoreSyncRepository.observeProviderSettings(uid).collect { cloud ->
-                cloud?.let {
-                    container.apiProviderManager.applyCloudPreferences(
-                        preferred = it.preferredProvider,
-                        active = it.activeProvider,
-                        autoFallback = it.autoFallbackEnabled,
-                    )
-                    container.settingsPreferences.setReaderMode(it.readerMode)
-                    container.settingsPreferences.setDataSaver(it.dataSaver)
-                }
-            }
-        }
-        launch {
-            container.firestoreSyncRepository.observeRemoteLibrary(uid).collect { remoteItems ->
-                remoteItems.forEach { container.libraryRepository.mergeRemoteBookmark(it) }
-            }
-        }
-        launch {
-            container.firestoreSyncRepository.observeRemoteHistory(uid).collect { remoteHistory ->
-                remoteHistory.forEach { container.libraryRepository.mergeRemoteHistory(it) }
-            }
         }
     }
 
@@ -381,7 +399,17 @@ private fun FlowbornRootScaffold(container: AppContainer) {
         ) {
             val useRail = maxWidth >= 720.dp
 
-            Row(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = workspaceScale.value
+                        scaleY = workspaceScale.value
+                        alpha = workspaceAlpha.value
+                        translationX = workspaceOffsetX.value
+                    }
+                    .testTag("provider_workspace"),
+            ) {
                 if (showTopLevelNav && useRail) {
                     NavigationRail(
                         containerColor = colors.inkRaised,
@@ -531,8 +559,7 @@ private fun FlowbornRootScaffold(container: AppContainer) {
                                             libraryRepository = container.libraryRepository,
                                             apiProviderManager = container.apiProviderManager,
                                             trackerSyncManager = container.trackerSyncManager,
-                                            googleAuthHelper = container.googleAuthHelper,
-                                            firestoreSyncRepository = container.firestoreSyncRepository,
+                                            localBackupManager = container.localBackupManager,
                                         )
                                     }
                                 )
@@ -657,6 +684,7 @@ private fun FlowbornRootScaffold(container: AppContainer) {
             visible = isProviderSwitcherOpen,
             activeProvider = activeProvider,
             healthMap = healthMap,
+            authStateMap = authStateMap,
             onSelectProvider = { target ->
                 coroutineScope.launch {
                     container.apiProviderManager.switchProvider(target, persistAsPreferred = true)
@@ -667,8 +695,79 @@ private fun FlowbornRootScaffold(container: AppContainer) {
                     container.apiProviderManager.healthMonitor.refreshAll()
                 }
             },
+            onConnectProvider = { provider ->
+                isProviderSwitcherOpen = false
+                connectProvider = provider
+            },
+            onDisconnectProvider = { provider ->
+                container.providerSettingsManager.disconnectProviderAuth(provider)
+                container.apiProviderManager.postToast(
+                    "Disconnected ${provider.displayName} account",
+                    isError = false,
+                )
+            },
             onDismiss = { isProviderSwitcherOpen = false },
         )
+
+        connectProvider?.let { provider ->
+            if (provider == ApiProvider.KITSU) {
+                KitsuConnectDialog(
+                    accent = provider.brandAccent(),
+                    logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
+                    isSigningIn = isPanelKitsuSigningIn,
+                    onSignIn = { username, password, onFinished ->
+                        coroutineScope.launch {
+                            isPanelKitsuSigningIn = true
+                            container.providerSettingsManager.signInKitsu(username, password)
+                                .onSuccess { state ->
+                                    connectProvider = null
+                                    container.apiProviderManager.postToast(
+                                        "Connected Kitsu as ${state.username ?: "Kitsu Member"}",
+                                        isError = false,
+                                    )
+                                    container.trackerSyncManager.syncBidirectional(pushLocal = false)
+                                        .onSuccess { summary ->
+                                            container.apiProviderManager.postToast(summary, isError = false)
+                                        }
+                                }
+                                .onFailure { err ->
+                                    container.apiProviderManager.postToast(
+                                        err.message ?: "Kitsu sign-in failed",
+                                        isError = true,
+                                    )
+                                }
+                            isPanelKitsuSigningIn = false
+                            onFinished(container.providerSettingsManager.hasStoredCredentials(ApiProvider.KITSU))
+                        }
+                    },
+                    onDismiss = { connectProvider = null },
+                )
+            } else {
+                key(provider.id, panelClientIdRevision) {
+                    AccountConnectDialog(
+                        accountName = provider.displayName,
+                        accountId = provider.id,
+                        accent = provider.brandAccent(),
+                        logo = { logoSize -> ProviderLogoMark(provider = provider, size = logoSize) },
+                        unavailableReason = container.providerSettingsManager.signInUnavailableReason(provider),
+                        buildAuthUrl = {
+                            when (provider) {
+                                ApiProvider.ANILIST -> container.providerSettingsManager.buildAniListOAuthUrl()
+                                ApiProvider.MAL -> container.providerSettingsManager.buildMalPkceAuthUrl()
+                                ApiProvider.KITSU -> null
+                            }
+                        },
+                        onLaunched = { connectProvider = null },
+                        onDismiss = { connectProvider = null },
+                        clientIdValue = container.providerSettingsManager.getEffectiveClientId(provider),
+                        onSaveClientId = { value ->
+                            container.providerSettingsManager.setManualClientId(provider, value)
+                            panelClientIdRevision++
+                        },
+                    )
+                }
+            }
+        }
 
         CrossProviderMatchDialog(
             confirmation = pendingConfirmation,

@@ -2,6 +2,28 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.2.0-beta-1 - 2026-12-30
+
+### Added
+
+- Restored real AniList, MyAnimeList, and Kitsu providers with independent encrypted sessions, per-provider caches, health monitoring, and automatic failover.
+- Premium provider switcher panel with logo/name, animated selection highlight, account connection status, login/logout controls, and loading states.
+- Full-workspace provider transition: outgoing interface scales down and fades out, incoming interface scales up and fades in with a subtle horizontal slide; respects reduced-motion settings and never recreates the navigation host.
+- Real authentication flows: AniList implicit OAuth, MAL OAuth 2.0 + PKCE, and Kitsu direct OAuth sign-in with refresh tokens.
+- Two-way tracker sync for library progress, reading status, and scores across connected accounts.
+- Offline backup and restore via Android Storage Access Framework for library, reading history, and settings, with safe merge behavior and no account tokens in backups.
+- Backup round-trip unit tests.
+
+### Changed
+
+- Provider-aware Home, Discover, Library, Details, Settings, and Reader flows restored on top of the reader/performance fixes.
+- Database upgraded to v5 with a non-destructive migration for MAL and Kitsu external IDs.
+- Provider switcher and Settings now support in-app public OAuth Client ID entry when build-time IDs are absent.
+
+### Removed
+
+- Firebase/Google cloud auth and Firestore cloud sync remain removed.
+
 ## v1.1.0-beta-7 - 2026-12-08
 
 ### Added / Upgraded

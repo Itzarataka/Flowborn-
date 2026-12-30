@@ -1,11 +1,9 @@
 package com.example.ui.screens
 
-import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.firebase.CloudProviderSettings
-import com.example.data.firebase.FirestoreSyncRepository
-import com.example.data.firebase.GoogleAuthHelper
+import com.example.data.backup.LocalBackupManager
 import com.example.data.local.HistoryEntity
 import com.example.data.local.LibraryEntity
 import com.example.data.local.LibraryRepository
@@ -26,14 +24,12 @@ import com.example.domain.model.ReadingStatus
 import com.example.domain.model.SourceExtension
 import com.example.ui.theme.AccentPreset
 import com.example.ui.theme.ThemeMode
-import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -259,8 +255,7 @@ class SettingsViewModel(
     private val libraryRepository: LibraryRepository,
     private val apiProviderManager: APIProviderManager,
     private val trackerSyncManager: TrackerSyncManager,
-    private val googleAuthHelper: GoogleAuthHelper,
-    private val firestoreSyncRepository: FirestoreSyncRepository,
+    private val localBackupManager: LocalBackupManager,
 ) : ViewModel() {
 
     val settings: StateFlow<UserSettings> = settingsPreferences.settingsFlow.stateIn(
@@ -274,20 +269,16 @@ class SettingsViewModel(
     val autoFallbackEnabled: StateFlow<Boolean> = apiProviderManager.autoFallbackEnabled
     val healthMap: StateFlow<Map<ApiProvider, ProviderHealthInfo>> = apiProviderManager.healthMap
     val authStateMap: StateFlow<Map<ApiProvider, ProviderAuthState>> = apiProviderManager.authStateMap
-    val discordAuthState: StateFlow<ProviderAuthState> = apiProviderManager.settingsManager.discordAuthState
     val trackerSyncStatus: StateFlow<TrackerSyncStatus> = trackerSyncManager.syncStatus
-
-    val currentUser: StateFlow<FirebaseUser?> = googleAuthHelper.authStateFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = googleAuthHelper.currentUser,
-    )
 
     private val _testingProvider = MutableStateFlow<ApiProvider?>(null)
     val testingProvider: StateFlow<ApiProvider?> = _testingProvider.asStateFlow()
 
     private val _isSigningIn = MutableStateFlow(false)
     val isSigningIn: StateFlow<Boolean> = _isSigningIn.asStateFlow()
+
+    private val _isBackupBusy = MutableStateFlow(false)
+    val isBackupBusy: StateFlow<Boolean> = _isBackupBusy.asStateFlow()
 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
@@ -305,24 +296,15 @@ class SettingsViewModel(
     }
 
     fun setReaderMode(mode: ReaderMode) {
-        viewModelScope.launch {
-            settingsPreferences.setReaderMode(mode)
-            syncSettingsToCloudIfSignedIn()
-        }
+        viewModelScope.launch { settingsPreferences.setReaderMode(mode) }
     }
 
     fun setDataSaver(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsPreferences.setDataSaver(enabled)
-            syncSettingsToCloudIfSignedIn()
-        }
+        viewModelScope.launch { settingsPreferences.setDataSaver(enabled) }
     }
 
     fun updateReaderSettings(transform: (ReaderSettings) -> ReaderSettings) {
-        viewModelScope.launch {
-            settingsPreferences.updateReaderSettings(transform)
-            syncSettingsToCloudIfSignedIn()
-        }
+        viewModelScope.launch { settingsPreferences.updateReaderSettings(transform) }
     }
 
     fun setAutoTrackerSync(enabled: Boolean) {
@@ -393,22 +375,44 @@ class SettingsViewModel(
     fun signInUnavailableReason(provider: ApiProvider): String? =
         apiProviderManager.settingsManager.signInUnavailableReason(provider)
 
+    fun getEffectiveClientId(provider: ApiProvider): String =
+        apiProviderManager.settingsManager.getEffectiveClientId(provider)
+
+    fun setManualClientId(provider: ApiProvider, clientId: String) {
+        apiProviderManager.settingsManager.setManualClientId(provider, clientId)
+        _statusBanner.value = if (clientId.isBlank()) {
+            "${provider.displayName} client ID cleared"
+        } else {
+            "${provider.displayName} client ID saved"
+        }
+    }
+
     fun buildOAuthUrl(provider: ApiProvider): String? = when (provider) {
         ApiProvider.ANILIST -> apiProviderManager.settingsManager.buildAniListOAuthUrl()
         ApiProvider.MAL -> apiProviderManager.settingsManager.buildMalPkceAuthUrl()
         ApiProvider.KITSU -> null
     }
 
-    fun buildDiscordOAuthUrl(): String? = apiProviderManager.settingsManager.buildDiscordOAuthUrl()
-
-    fun hasDiscordOAuthConfig(): Boolean = apiProviderManager.settingsManager.hasDiscordOAuthConfig()
-
-    fun discordSignInUnavailableReason(): String? =
-        apiProviderManager.settingsManager.discordSignInUnavailableReason()
-
-    fun disconnectDiscord() {
-        apiProviderManager.settingsManager.disconnectDiscord()
-        _statusBanner.value = "Disconnected Discord account"
+    fun signInKitsu(
+        usernameOrEmail: String,
+        password: String,
+        onFinished: (Boolean) -> Unit = {},
+    ) {
+        if (_isSigningIn.value) return
+        viewModelScope.launch {
+            _isSigningIn.value = true
+            val result = apiProviderManager.settingsManager.signInKitsu(usernameOrEmail, password)
+            _isSigningIn.value = false
+            result.onSuccess { state ->
+                _statusBanner.value = "Connected Kitsu as ${state.username ?: "Kitsu Member"}"
+                onFinished(true)
+                trackerSyncManager.syncBidirectional(pushLocal = false)
+                    .onSuccess { _statusBanner.value = it }
+            }.onFailure { err ->
+                _statusBanner.value = err.message ?: "Kitsu sign-in failed"
+                onFinished(false)
+            }
+        }
     }
 
     fun disconnectProviderAuth(provider: ApiProvider) {
@@ -416,42 +420,39 @@ class SettingsViewModel(
         _statusBanner.value = "Disconnected ${provider.displayName} account"
     }
 
-    fun signInWithGoogle(activityContext: Context) {
+    fun exportBackup(uri: Uri) {
         viewModelScope.launch {
-            _isSigningIn.value = true
-            googleAuthHelper.signInInteractive(activityContext)
-                .onSuccess { user ->
-                    firestoreSyncRepository.saveUserProfile(user.uid, user.displayName, user.email)
-                    syncLocalToCloudOnce(user.uid)
-                    _statusBanner.value = "Signed in as ${user.displayName ?: user.email ?: "Reader"}"
+            _isBackupBusy.value = true
+            localBackupManager.exportToUri(uri)
+                .onSuccess { summary ->
+                    _statusBanner.value =
+                        "Backup saved · ${summary.libraryCount} library, ${summary.historyCount} history"
                 }
                 .onFailure { err ->
-                    _statusBanner.value = err.message ?: "Google Sign-In failed"
+                    _statusBanner.value = err.message ?: "Backup export failed"
                 }
-            _isSigningIn.value = false
+            _isBackupBusy.value = false
         }
     }
 
-    fun signInWithGitHub(activity: android.app.Activity) {
+    fun importBackup(uri: Uri) {
         viewModelScope.launch {
-            _isSigningIn.value = true
-            googleAuthHelper.signInWithGitHub(activity)
-                .onSuccess { user ->
-                    firestoreSyncRepository.saveUserProfile(user.uid, user.displayName, user.email)
-                    syncLocalToCloudOnce(user.uid)
-                    _statusBanner.value = "Signed in as ${user.displayName ?: user.email ?: "GitHub user"}"
+            _isBackupBusy.value = true
+            localBackupManager.importFromUri(uri)
+                .onSuccess { summary ->
+                    val imported = settingsPreferences.settingsFlowSnapshot()
+                    apiProviderManager.applyCloudPreferences(
+                        preferred = imported.preferredProvider,
+                        active = imported.activeProvider,
+                        autoFallback = imported.autoFallbackEnabled,
+                    )
+                    _statusBanner.value =
+                        "Backup restored · ${summary.libraryCount} library, ${summary.historyCount} history (newer local entries kept)"
                 }
                 .onFailure { err ->
-                    _statusBanner.value = err.message ?: "GitHub sign-in failed"
+                    _statusBanner.value = err.message ?: "Backup import failed"
                 }
-            _isSigningIn.value = false
-        }
-    }
-
-    fun signOutGoogle() {
-        viewModelScope.launch {
-            googleAuthHelper.signOut()
-            _statusBanner.value = "Signed out of cloud sync"
+            _isBackupBusy.value = false
         }
     }
 
@@ -471,31 +472,5 @@ class SettingsViewModel(
 
     fun dismissBanner() {
         _statusBanner.value = null
-    }
-
-    private suspend fun syncSettingsToCloudIfSignedIn() {
-        val uid = googleAuthHelper.currentUser?.uid ?: return
-        val local = settingsPreferences.settingsFlow.first()
-        firestoreSyncRepository.saveProviderSettings(
-            uid = uid,
-            settings = CloudProviderSettings(
-                preferredProvider = apiProviderManager.preferredProvider.value,
-                activeProvider = apiProviderManager.activeProvider.value,
-                autoFallbackEnabled = apiProviderManager.autoFallbackEnabled.value,
-                preferredLanguage = local.preferredLanguage,
-                readerMode = local.readerMode,
-                dataSaver = local.dataSaver,
-                malUseOfficialAuth = apiProviderManager.settingsManager.hasMalOfficialConfig(),
-                kitsuUsername = apiProviderManager.settingsManager.getKitsuUsername(),
-            ),
-        )
-    }
-
-    private suspend fun syncLocalToCloudOnce(uid: String) {
-        val bookmarks = libraryRepository.allLibraryItems.first()
-        bookmarks.forEach { firestoreSyncRepository.upsertBookmark(uid, it) }
-        val history = libraryRepository.allHistoryItems.first()
-        history.forEach { firestoreSyncRepository.upsertHistory(uid, it) }
-        syncSettingsToCloudIfSignedIn()
     }
 }

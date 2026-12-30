@@ -129,6 +129,9 @@ interface HistoryDao {
     @Query("SELECT * FROM reading_history ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<HistoryEntity>>
 
+    @Query("SELECT * FROM reading_history ORDER BY updatedAt DESC")
+    suspend fun getAllSnapshot(): List<HistoryEntity>
+
     @Query("SELECT * FROM reading_history WHERE mediaId = :mediaId LIMIT 1")
     fun observeByMediaId(mediaId: Int): Flow<HistoryEntity?>
 
@@ -197,7 +200,7 @@ interface FeedCacheDao {
 
 @Database(
     entities = [LibraryEntity::class, HistoryEntity::class, FeedCacheEntity::class],
-    version = 3,
+    version = 5,
     exportSchema = false,
 )
 abstract class FlowbornDatabase : RoomDatabase() {
@@ -226,9 +229,78 @@ abstract class FlowbornDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS library_items_new (
+                        mediaId INTEGER NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        cover TEXT NOT NULL,
+                        banner TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        format TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        readingStatus TEXT NOT NULL,
+                        chaptersTotal INTEGER,
+                        averageScore INTEGER,
+                        savedAt INTEGER NOT NULL,
+                        canonicalKey TEXT NOT NULL DEFAULT '',
+                        aniListId INTEGER,
+                        chaptersRead INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO library_items_new
+                    (mediaId, title, cover, banner, kind, format, status, readingStatus,
+                     chaptersTotal, averageScore, savedAt, canonicalKey, aniListId, chaptersRead)
+                    SELECT mediaId, title, cover, banner, kind, format, status, readingStatus,
+                           chaptersTotal, averageScore, savedAt, canonicalKey, aniListId, chaptersRead
+                    FROM library_items
+                """.trimIndent())
+                db.execSQL("DROP TABLE library_items")
+                db.execSQL("ALTER TABLE library_items_new RENAME TO library_items")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS reading_history_new (
+                        mediaId INTEGER NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        cover TEXT NOT NULL,
+                        itemId TEXT NOT NULL,
+                        chapterLabel TEXT NOT NULL,
+                        sourceId TEXT NOT NULL,
+                        pageIndex INTEGER NOT NULL,
+                        totalPages INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        canonicalKey TEXT NOT NULL DEFAULT '',
+                        chapterNumber TEXT NOT NULL DEFAULT '',
+                        aniListId INTEGER
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO reading_history_new
+                    (mediaId, title, cover, itemId, chapterLabel, sourceId, pageIndex,
+                     totalPages, updatedAt, canonicalKey, chapterNumber, aniListId)
+                    SELECT mediaId, title, cover, itemId, chapterLabel, sourceId, pageIndex,
+                           totalPages, updatedAt, canonicalKey, chapterNumber, aniListId
+                    FROM reading_history
+                """.trimIndent())
+                db.execSQL("DROP TABLE reading_history")
+                db.execSQL("ALTER TABLE reading_history_new RENAME TO reading_history")
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE library_items ADD COLUMN malId INTEGER")
+                db.execSQL("ALTER TABLE library_items ADD COLUMN kitsuId TEXT")
+                db.execSQL("ALTER TABLE reading_history ADD COLUMN malId INTEGER")
+                db.execSQL("ALTER TABLE reading_history ADD COLUMN kitsuId TEXT")
+            }
+        }
+
         fun build(context: Context): FlowbornDatabase =
             Room.databaseBuilder(context, FlowbornDatabase::class.java, "flowborn_manga.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

@@ -109,21 +109,102 @@ class ProviderSettingsManager(
         }
     }
 
-    fun getEffectiveClientId(provider: ApiProvider): String = when (provider) {
-        ApiProvider.ANILIST -> BuildConfig.ANILIST_CLIENT_ID
-        ApiProvider.MAL -> BuildConfig.MAL_CLIENT_ID
-        ApiProvider.KITSU -> ""
+    fun getEffectiveClientId(provider: ApiProvider): String {
+        val runtime = prefs.getString("${provider.id}_client_id", null)?.trim().orEmpty()
+        if (runtime.isNotBlank()) return runtime
+        return when (provider) {
+            ApiProvider.ANILIST -> BuildConfig.ANILIST_CLIENT_ID.trim()
+            ApiProvider.MAL -> BuildConfig.MAL_CLIENT_ID.trim()
+            ApiProvider.KITSU -> BuildConfig.KITSU_CLIENT_ID.trim()
+        }
+    }
+
+    fun setManualClientId(provider: ApiProvider, clientId: String) {
+        val clean = clientId.trim()
+        prefs.edit().apply {
+            if (clean.isBlank()) remove("${provider.id}_client_id")
+            else putString("${provider.id}_client_id", clean)
+        }.apply()
     }
 
     fun hasDiscordOAuthConfig(): Boolean = BuildConfig.DISCORD_CLIENT_ID.isNotBlank()
 
     fun signInUnavailableReason(provider: ApiProvider): String? = when (provider) {
         ApiProvider.ANILIST, ApiProvider.MAL -> if (getEffectiveClientId(provider).isBlank()) {
-            "${provider.displayName} sign-in is not configured in this build."
+            "Add your ${provider.displayName} public Client ID below to enable official sign-in."
         } else {
             null
         }
-        ApiProvider.KITSU -> "Kitsu does not offer a third-party OAuth sign-in flow, so it cannot be connected."
+        ApiProvider.KITSU -> null
+    }
+
+    /**
+     * Kitsu's public OAuth 2 password grant. No client secret is required for
+     * mobile clients; tokens are stored encrypted in the Android keystore.
+     */
+    suspend fun signInKitsu(usernameOrEmail: String, password: String): Result<ProviderAuthState> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val username = usernameOrEmail.trim()
+                require(username.isNotBlank()) { "Enter your Kitsu email or username" }
+                require(password.isNotBlank()) { "Enter your Kitsu password" }
+                val raw = exchangeKitsuPasswordGrant(username, password)
+                val token = decodeTokenResponse(raw, "Kitsu sign-in failed")
+                require(token.access_token.isNotBlank()) { "Kitsu returned no access token" }
+                val profile = fetchKitsuViewerProfile(token.access_token)
+                val displayName = profile?.username
+                    ?: username.substringBefore('@').ifBlank { "Kitsu Member" }
+                prefs.edit().putString("KITSU_username", displayName).apply()
+                saveToken(
+                    provider = ApiProvider.KITSU,
+                    access = token.access_token,
+                    refresh = token.refresh_token,
+                    expiresInSec = token.expires_in,
+                    username = displayName,
+                    avatarUrl = profile?.avatarUrl,
+                    methodLabel = "Kitsu Sign-In",
+                    userId = profile?.userId,
+                )
+                _authStateMap.value[ApiProvider.KITSU] ?: defaultAuthStateFor(ApiProvider.KITSU)
+            }
+        }
+
+    private fun kitsuClientId(): String =
+        BuildConfig.KITSU_CLIENT_ID.trim().takeIf { it.isNotBlank() }
+            ?: prefs.getString("KITSU_client_id", null)?.trim()?.takeIf { it.isNotBlank() }
+            ?: KITSU_PUBLIC_CLIENT_ID
+
+    private fun kitsuClientSecret(): String =
+        BuildConfig.KITSU_CLIENT_SECRET.trim().takeIf { it.isNotBlank() }
+            ?: KITSU_PUBLIC_CLIENT_SECRET
+
+    private fun exchangeKitsuPasswordGrant(username: String, password: String): String {
+        val clientId = kitsuClientId()
+        val clientSecret = kitsuClientSecret()
+        val endpoints = listOf(
+            "https://kitsu.io/api/oauth/token",
+        )
+        var lastError: Throwable? = null
+        for (endpoint in endpoints) {
+            val form = FormBody.Builder()
+                .add("grant_type", "password")
+                .add("username", username)
+                .add("password", password)
+                .apply {
+                    add("client_id", clientId)
+                    add("client_secret", clientSecret)
+                }
+                .build()
+            val request = Request.Builder()
+                .url(endpoint)
+                .header("Accept", "application/json")
+                .post(form)
+                .build()
+            val attempt = runCatching { executeOAuthTokenRequest(request) }
+            if (attempt.isSuccess) return attempt.getOrThrow()
+            lastError = attempt.exceptionOrNull()
+        }
+        throw lastError ?: IllegalStateException("Kitsu sign-in failed")
     }
 
     fun discordSignInUnavailableReason(): String? = if (hasDiscordOAuthConfig()) {
@@ -148,7 +229,6 @@ class ProviderSettingsManager(
             .authority("anilist.co")
             .appendEncodedPath("api/v2/oauth/authorize")
             .appendQueryParameter("client_id", clientId)
-            .appendQueryParameter("redirect_uri", OAUTH_REDIRECT_URI)
             .appendQueryParameter("response_type", "token")
             .appendQueryParameter("state", state)
             .build()
@@ -438,7 +518,7 @@ class ProviderSettingsManager(
     suspend fun fetchKitsuViewerProfile(token: String): ProviderProfile? = withContext(Dispatchers.IO) {
         runCatching {
             val req = Request.Builder()
-                .url("https://kitsu.app/api/edge/users?filter[self]=true&fields[users]=name,slug,avatar")
+                .url("https://kitsu.io/api/edge/users?filter[self]=true&fields[users]=name,slug,avatar")
                 .header("Authorization", "Bearer $token")
                 .header("Accept", "application/vnd.api+json")
                 .get()
@@ -571,10 +651,14 @@ class ProviderSettingsManager(
         val refresh = decrypt(prefs.getString("KITSU_refresh", null)) ?: return@withContext false
         val clientId = getEffectiveClientId(ApiProvider.KITSU)
         runCatching {
+            val clientSecret = kitsuClientSecret()
             val form = FormBody.Builder()
                 .add("grant_type", "refresh_token")
                 .add("refresh_token", refresh)
-                .apply { if (clientId.isNotBlank()) add("client_id", clientId) }
+                .apply {
+                    add("client_id", clientId.ifBlank { kitsuClientId() })
+                    add("client_secret", clientSecret)
+                }
                 .build()
             val req = Request.Builder()
                 .url("https://kitsu.io/api/oauth/token")
@@ -591,7 +675,7 @@ class ProviderSettingsManager(
                     expiresInSec = res.expires_in,
                     username = getKitsuUsername().ifBlank { "Kitsu Member" },
                     avatarUrl = getProviderAvatarUrl(ApiProvider.KITSU),
-                    methodLabel = "OAuth2 PKCE",
+                    methodLabel = "Kitsu Sign-In",
                     userId = getProviderUserId(ApiProvider.KITSU),
                 )
                 true
@@ -717,7 +801,8 @@ class ProviderSettingsManager(
 
     private fun defaultMethodLabel(provider: ApiProvider): String = when (provider) {
         ApiProvider.ANILIST -> "OAuth2 Connected"
-        ApiProvider.MAL, ApiProvider.KITSU -> "OAuth2 PKCE"
+        ApiProvider.MAL -> "OAuth2 PKCE"
+        ApiProvider.KITSU -> "Kitsu Sign-In"
     }
 
     private fun defaultAuthStateFor(provider: ApiProvider): ProviderAuthState = when (provider) {
@@ -819,6 +904,13 @@ class ProviderSettingsManager(
     }
 
     companion object {
+        // Public client credentials published in Kitsu's OAuth API documentation.
+        // App registration is not yet open, so these are the documented defaults.
+        private const val KITSU_PUBLIC_CLIENT_ID =
+            "dd031b32d2f56c990b1425efe6c42ad847e7fe3ab46bf1299f05ecd856bdb7dd"
+        private const val KITSU_PUBLIC_CLIENT_SECRET =
+            "54d7307928f63414defd96399fc31ba847961ceaecef3a5fd93144e960c0e151"
+
         const val OAUTH_REDIRECT_URI = "flowborn://oauth/callback"
         private const val KEY_ALIAS = "flowborn_oauth_aes_key"
         private const val DISCORD_PENDING_STATE = "DISCORD_pending_state"

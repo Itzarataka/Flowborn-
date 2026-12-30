@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,12 +55,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,6 +84,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,6 +97,7 @@ import com.example.data.provider.ProviderUiToast
 import com.example.domain.model.ApiProvider
 import com.example.domain.model.CrossProviderMatchCandidate
 import com.example.domain.model.CrossProviderResolution
+import com.example.domain.model.ProviderAuthState
 import com.example.domain.model.ProviderConnectionStatus
 import com.example.domain.model.ProviderHealthInfo
 import com.example.domain.model.ProviderSwitchPhase
@@ -244,8 +251,11 @@ fun ProviderSwitcherPanel(
     visible: Boolean,
     activeProvider: ApiProvider,
     healthMap: Map<ApiProvider, ProviderHealthInfo>,
+    authStateMap: Map<ApiProvider, ProviderAuthState> = emptyMap(),
     onSelectProvider: (ApiProvider) -> Unit,
     onRefreshHealth: () -> Unit,
+    onConnectProvider: (ApiProvider) -> Unit = {},
+    onDisconnectProvider: (ApiProvider) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
@@ -267,8 +277,11 @@ fun ProviderSwitcherPanel(
                     ProviderPanelBody(
                         activeProvider = activeProvider,
                         healthMap = healthMap,
+                        authStateMap = authStateMap,
                         onSelectProvider = onSelectProvider,
                         onRefreshHealth = onRefreshHealth,
+                        onConnectProvider = onConnectProvider,
+                        onDisconnectProvider = onDisconnectProvider,
                         onDismiss = onDismiss,
                     )
                 }
@@ -285,8 +298,11 @@ fun ProviderSwitcherPanel(
                 ProviderPanelBody(
                     activeProvider = activeProvider,
                     healthMap = healthMap,
+                    authStateMap = authStateMap,
                     onSelectProvider = onSelectProvider,
                     onRefreshHealth = onRefreshHealth,
+                    onConnectProvider = onConnectProvider,
+                    onDisconnectProvider = onDisconnectProvider,
                     onDismiss = onDismiss,
                     modifier = Modifier.navigationBarsPadding(),
                 )
@@ -299,8 +315,11 @@ fun ProviderSwitcherPanel(
 private fun ProviderPanelBody(
     activeProvider: ApiProvider,
     healthMap: Map<ApiProvider, ProviderHealthInfo>,
+    authStateMap: Map<ApiProvider, ProviderAuthState>,
     onSelectProvider: (ApiProvider) -> Unit,
     onRefreshHealth: () -> Unit,
+    onConnectProvider: (ApiProvider) -> Unit,
+    onDisconnectProvider: (ApiProvider) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -344,11 +363,14 @@ private fun ProviderPanelBody(
             ProviderSelectionCard(
                 provider = provider,
                 health = health,
+                auth = authStateMap[provider],
                 isSelected = isSelected,
                 onClick = {
                     onDismiss()
                     onSelectProvider(provider)
                 },
+                onConnect = { onConnectProvider(provider) },
+                onDisconnect = { onDisconnectProvider(provider) },
             )
         }
 
@@ -360,8 +382,11 @@ private fun ProviderPanelBody(
 private fun ProviderSelectionCard(
     provider: ApiProvider,
     health: ProviderHealthInfo?,
+    auth: ProviderAuthState?,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
 ) {
     val colors = LocalFlowbornColors.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -379,9 +404,15 @@ private fun ProviderSelectionCard(
 
     val brandColor = provider.brandAccent()
     val status = health?.status ?: ProviderConnectionStatus.ONLINE
+    val connected = auth?.isAuthenticated == true
+    val highlight by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(if (reducedMotion) 0 else 260, easing = FastOutSlowInEasing),
+        label = "providerSelectedHighlight",
+    )
     val containerColor by animateColorAsState(
         targetValue = when {
-            isSelected -> brandColor.copy(alpha = 0.07f)
+            isSelected -> brandColor.copy(alpha = 0.11f)
             isHovered || isFocused || isPressed -> colors.inkCard
             else -> colors.inkCard.copy(alpha = 0.55f)
         },
@@ -390,7 +421,7 @@ private fun ProviderSelectionCard(
     )
     val borderColor by animateColorAsState(
         targetValue = when {
-            isSelected -> brandColor.copy(alpha = 0.70f)
+            isSelected -> brandColor.copy(alpha = 0.86f)
             isFocused -> colors.mist.copy(alpha = 0.22f)
             isHovered -> colors.mist.copy(alpha = 0.16f)
             else -> colors.mist.copy(alpha = 0.08f)
@@ -402,7 +433,7 @@ private fun ProviderSelectionCard(
     Surface(
         shape = shape,
         color = containerColor,
-        border = BorderStroke(if (isSelected) 1.dp else 0.75.dp, borderColor),
+        border = BorderStroke(if (isSelected) 1.2.dp else 0.75.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -420,49 +451,117 @@ private fun ProviderSelectionCard(
             )
             .testTag("provider_option_${provider.id}"),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            ProviderLogoMark(provider = provider, size = 36.dp)
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ProviderLogoMark(provider = provider, size = 36.dp)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = provider.displayName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.mist,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        ProviderStatusBadge(status = status, latencyMs = health?.latencyMs)
+                    }
                     Text(
-                        text = provider.displayName,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.mist,
-                        fontWeight = FontWeight.SemiBold,
+                        text = provider.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.mistMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    ProviderStatusBadge(status = status, latencyMs = health?.latencyMs)
                 }
-                Text(
-                    text = provider.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.mistMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+
+                if (isSelected) {
+                    Surface(
+                        shape = CircleShape,
+                        color = brandColor.copy(alpha = 0.16f),
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = FlowbornIcons.Check,
+                                contentDescription = "Active provider",
+                                tint = brandColor,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
             }
 
-            if (isSelected) {
-                Icon(
-                    imageVector = FlowbornIcons.Check,
-                    contentDescription = "Active provider",
-                    tint = brandColor,
-                    modifier = Modifier.size(20.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (connected) Mint else colors.mistDim),
                 )
+                Text(
+                    text = if (connected) {
+                        "Connected as ${auth?.username?.takeIf { it.isNotBlank() } ?: provider.displayName}"
+                    } else {
+                        "Not connected · tap Connect to sign in"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (connected) colors.mist else colors.mistMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (connected) {
+                    TextButton(
+                        onClick = onDisconnect,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text(
+                            text = "Disconnect",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Coral,
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onConnect,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = brandColor,
+                            contentColor = Color.White,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text(
+                            text = "Connect",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
         }
     }
@@ -515,10 +614,13 @@ fun AccountConnectDialog(
     buildAuthUrl: () -> String?,
     onLaunched: () -> Unit,
     onDismiss: () -> Unit,
+    clientIdValue: String = "",
+    onSaveClientId: ((String) -> Unit)? = null,
 ) {
     val colors = LocalFlowbornColors.current
     val context = LocalContext.current
     var launchError by remember(accountId) { mutableStateOf<String?>(null) }
+    var clientIdDraft by remember(accountId) { mutableStateOf(clientIdValue) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -585,6 +687,39 @@ fun AccountConnectDialog(
                     )
                 }
 
+                if (onSaveClientId != null) {
+                    OutlinedTextField(
+                        value = clientIdDraft,
+                        onValueChange = { clientIdDraft = it },
+                        label = { Text("$accountName public Client ID") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("account_client_id_field_$accountId"),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                onSaveClientId(clientIdDraft.trim())
+                                launchError = null
+                            },
+                            modifier = Modifier.testTag("account_save_client_id_$accountId"),
+                        ) {
+                            Text("Save Client ID", color = accent)
+                        }
+                        Text(
+                            text = "Public app identifier from the provider's developer console. Redirect URI: flowborn://oauth/callback",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.mistMuted,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
                 launchError?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = colors.coral)
                 }
@@ -640,6 +775,132 @@ private fun openOAuthPage(context: Context, url: String): Boolean {
 }
 
 @Composable
+fun KitsuConnectDialog(
+    accent: Color,
+    logo: @Composable (Dp) -> Unit,
+    isSigningIn: Boolean,
+    onSignIn: (String, String, (Boolean) -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalFlowbornColors.current
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = { if (!isSigningIn) onDismiss() }) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = colors.inkRaised,
+            border = BorderStroke(0.75.dp, accent.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp)
+                .testTag("account_connect_dialog_KITSU"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        logo(36.dp)
+                        Column {
+                            Text(
+                                text = "Connect Kitsu",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = colors.mist,
+                            )
+                            Text(
+                                text = "Official Kitsu OAuth sign-in",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.mistMuted,
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss, enabled = !isSigningIn) {
+                        Icon(FlowbornIcons.Close, contentDescription = "Close", tint = colors.mistMuted)
+                    }
+                }
+
+                Text(
+                    text = "Sign in with your Kitsu email/username and password. The password is sent only to Kitsu to obtain an encrypted session token stored on this device.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.mistMuted,
+                )
+
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it; error = null },
+                    label = { Text("Kitsu email or username") },
+                    singleLine = true,
+                    enabled = !isSigningIn,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("kitsu_username_field"),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; error = null },
+                    label = { Text("Kitsu password") },
+                    singleLine = true,
+                    enabled = !isSigningIn,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("kitsu_password_field"),
+                )
+
+                error?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = Coral)
+                }
+
+                Button(
+                    onClick = {
+                        when {
+                            username.isBlank() -> error = "Enter your Kitsu email or username"
+                            password.isBlank() -> error = "Enter your Kitsu password"
+                            else -> {
+                                error = null
+                                onSignIn(username.trim(), password) { ok ->
+                                    if (!ok) error = "Kitsu sign-in failed. Check your credentials and try again."
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isSigningIn && username.isNotBlank() && password.isNotBlank(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("account_open_oauth_button"),
+                ) {
+                    if (isSigningIn) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text(if (isSigningIn) "Signing in…" else "Continue with Kitsu", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun ProviderSwitchOverlay(
     phase: ProviderSwitchPhase,
     modifier: Modifier = Modifier,
@@ -678,7 +939,6 @@ fun ProviderSwitchOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.ink.copy(alpha = 0.88f))
                 .testTag("provider_switch_overlay"),
             contentAlignment = Alignment.Center,
         ) {
@@ -689,12 +949,12 @@ fun ProviderSwitchOverlay(
                 tonalElevation = 16.dp,
                 modifier = Modifier
                     .padding(24.dp)
-                    .widthIn(min = 270.dp, max = 360.dp),
+                    .widthIn(min = 250.dp, max = 330.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(
                         modifier = Modifier.size(80.dp),

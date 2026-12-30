@@ -6,9 +6,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
-import com.example.data.firebase.CloudProviderSettings
-import com.example.data.firebase.FirestoreSyncRepository
-import com.example.data.firebase.GoogleAuthHelper
+import com.example.data.backup.LocalBackupManager
 import com.example.data.local.FlowbornDatabase
 import com.example.data.local.LibraryRepository
 import com.example.data.local.SettingsPreferences
@@ -24,7 +22,6 @@ import com.example.data.remote.MangaDexRepository
 import com.example.data.remote.MultiSourceMangaRepository
 import com.example.data.remote.NetworkClient
 import com.example.domain.model.ApiProvider
-import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -33,9 +30,6 @@ class AppContainer(val context: Context) {
     val imageOkHttpClient: OkHttpClient by lazy { NetworkClient.createImageOkHttpClient(context) }
     val database: FlowbornDatabase by lazy { FlowbornDatabase.build(context) }
     val settingsPreferences: SettingsPreferences by lazy { SettingsPreferences(context) }
-
-    val googleAuthHelper: GoogleAuthHelper by lazy { GoogleAuthHelper(context) }
-    val firestoreSyncRepository: FirestoreSyncRepository by lazy { FirestoreSyncRepository(context) }
 
     val providerSettingsManager: ProviderSettingsManager by lazy {
         ProviderSettingsManager(context, settingsPreferences, okHttpClient)
@@ -58,27 +52,6 @@ class AppContainer(val context: Context) {
             kitsuService = kitsuService,
             settingsManager = providerSettingsManager,
             feedCacheDao = database.feedCacheDao(),
-            onProviderPrefsChanged = { preferred, active, autoFallback ->
-                val uid = googleAuthHelper.currentUser?.uid ?: return@APIProviderManager
-                val local = settingsPreferences.settingsFlow.first()
-                firestoreSyncRepository.saveProviderSettings(
-                    uid = uid,
-                    settings = CloudProviderSettings(
-                        preferredProvider = preferred,
-                        activeProvider = active,
-                        autoFallbackEnabled = autoFallback,
-                        preferredLanguage = local.preferredLanguage,
-                        readerMode = local.readerMode,
-                        dataSaver = local.dataSaver,
-                        malUseOfficialAuth = providerSettingsManager.hasMalOfficialConfig(),
-                        kitsuUsername = providerSettingsManager.getKitsuUsername(),
-                    ),
-                )
-            },
-            onCacheMetadataRemote = { media ->
-                val uid = googleAuthHelper.currentUser?.uid ?: return@APIProviderManager
-                firestoreSyncRepository.cacheMetadata(uid, media)
-            },
         )
     }
 
@@ -93,18 +66,6 @@ class AppContainer(val context: Context) {
         LibraryRepository(
             libraryDao = database.libraryDao(),
             historyDao = database.historyDao(),
-            onLocalBookmarkChanged = { entity, deleted ->
-                val uid = googleAuthHelper.currentUser?.uid ?: return@LibraryRepository
-                if (deleted) {
-                    firestoreSyncRepository.deleteBookmark(uid, entity)
-                } else {
-                    firestoreSyncRepository.upsertBookmark(uid, entity)
-                }
-            },
-            onLocalHistoryChanged = { entity ->
-                val uid = googleAuthHelper.currentUser?.uid ?: return@LibraryRepository
-                firestoreSyncRepository.upsertHistory(uid, entity)
-            },
             onTrackerSyncPush = { entity, chaptersRead ->
                 trackerSyncManager.scheduleAutoPush(entity, chaptersRead)
             },
@@ -119,6 +80,13 @@ class AppContainer(val context: Context) {
             aniListService = aniListService,
             malService = myAnimeListService,
             kitsuService = kitsuService,
+        )
+    }
+    val localBackupManager: LocalBackupManager by lazy {
+        LocalBackupManager(
+            context = context,
+            libraryRepository = libraryRepository,
+            settingsPreferences = settingsPreferences,
         )
     }
     val extensionRepository: ExtensionRepository by lazy {

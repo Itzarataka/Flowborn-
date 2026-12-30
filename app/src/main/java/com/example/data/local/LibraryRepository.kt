@@ -15,6 +15,7 @@ class LibraryRepository(
     val allHistoryItems: Flow<List<HistoryEntity>> = historyDao.observeAll()
 
     suspend fun getAllLibrarySnapshot(): List<LibraryEntity> = libraryDao.getAllSnapshot()
+    suspend fun getAllHistorySnapshot(): List<HistoryEntity> = historyDao.getAllSnapshot()
 
     fun observeEntry(mediaId: Int): Flow<LibraryEntity?> = libraryDao.observeById(mediaId)
 

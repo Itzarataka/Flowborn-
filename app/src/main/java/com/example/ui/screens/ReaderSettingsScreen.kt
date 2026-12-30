@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -10,12 +12,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +44,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DataSaverMode
 import com.example.domain.model.DualPageMode
@@ -47,14 +51,8 @@ import com.example.domain.model.ReaderDirection
 import com.example.domain.model.ReaderLayout
 import com.example.domain.model.ReaderSettings
 import com.example.ui.components.FlowbornIcons
+import com.example.ui.theme.LocalFlowbornColors
 import kotlin.math.roundToInt
-
-private val ReaderBg = Color(0xFF141117)
-private val ReaderCard = Color(0xFF1C1720)
-private val ReaderLavender = Color(0xFFD8A7FF)
-private val ReaderSecondary = Color(0xFF8E8596)
-private val ReaderPrimary = Color(0xFFF4EFF8)
-private val ReaderSeparator = Color(0xFF2A242F)
 
 @Composable
 fun ReaderSettingsScreen(
@@ -63,28 +61,50 @@ fun ReaderSettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = ReaderBg, modifier = modifier.fillMaxSize().testTag("reader_settings_screen")) {
-        Column(modifier = Modifier.fillMaxSize()) {
+    val colors = LocalFlowbornColors.current
+    BackHandler(onBack = onBack)
+    val isVerticalLayout = settings.layout == ReaderLayout.CONTINUOUS_STRIP ||
+        settings.layout == ReaderLayout.VERTICAL_PAGE
+    val directionOptions = if (isVerticalLayout) {
+        listOf(ReaderDirection.TOP_TO_BOTTOM, ReaderDirection.BOTTOM_TO_TOP)
+    } else {
+        listOf(ReaderDirection.LEFT_TO_RIGHT, ReaderDirection.RIGHT_TO_LEFT)
+    }
+
+    Surface(
+        color = colors.ink,
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("reader_settings_screen"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("reader_settings_back")) {
-                    Icon(FlowbornIcons.ArrowBack, contentDescription = "Back", tint = ReaderPrimary)
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("reader_settings_back"),
+                ) {
+                    Icon(FlowbornIcons.ArrowBack, contentDescription = "Back", tint = colors.mist)
                 }
                 Text(
                     text = "Reader Settings",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = ReaderPrimary,
+                    color = colors.mist,
                 )
             }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item {
                     SettingsGroup {
@@ -99,7 +119,20 @@ fun ReaderSettingsScreen(
                                         ReaderLayout.CONTINUOUS_STRIP -> FlowbornIcons.List
                                     },
                                     label = option.label,
-                                    onClick = { onUpdate { it.copy(layout = option) } },
+                                    onClick = {
+                                        onUpdate { current ->
+                                            val nextIsVertical = option == ReaderLayout.CONTINUOUS_STRIP ||
+                                                option == ReaderLayout.VERTICAL_PAGE
+                                            val currentIsVertical = current.direction == ReaderDirection.TOP_TO_BOTTOM ||
+                                                current.direction == ReaderDirection.BOTTOM_TO_TOP
+                                            val nextDirection = when {
+                                                nextIsVertical && !currentIsVertical -> ReaderDirection.TOP_TO_BOTTOM
+                                                !nextIsVertical && currentIsVertical -> ReaderDirection.LEFT_TO_RIGHT
+                                                else -> current.direction
+                                            }
+                                            current.copy(layout = option, direction = nextDirection)
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -110,7 +143,7 @@ fun ReaderSettingsScreen(
                     SettingsGroup {
                         SectionHeader("Direction", settings.direction.label)
                         IconOptionsRow {
-                            ReaderDirection.entries.forEach { option ->
+                            directionOptions.forEach { option ->
                                 SelectableIcon(
                                     selected = settings.direction == option,
                                     icon = when (option) {
@@ -128,24 +161,26 @@ fun ReaderSettingsScreen(
                     }
                 }
 
-                item {
-                    SettingsGroup {
-                        SectionHeader("Dual Page", settings.dualPage.label)
-                        IconOptionsRow {
-                            DualPageMode.entries.forEach { option ->
-                                SelectableIcon(
-                                    selected = settings.dualPage == option,
-                                    icon = when (option) {
-                                        DualPageMode.NONE -> FlowbornIcons.Close
-                                        DualPageMode.ROTATE -> FlowbornIcons.Refresh
-                                        DualPageMode.OPEN_BOOK -> FlowbornIcons.BookOpen
-                                    },
-                                    label = option.label,
-                                    onClick = { onUpdate { it.copy(dualPage = option) } },
-                                )
+                if (settings.layout == ReaderLayout.DUAL_PAGE) {
+                    item {
+                        SettingsGroup {
+                            SectionHeader("Dual Page", settings.dualPage.label)
+                            IconOptionsRow {
+                                DualPageMode.entries.forEach { option ->
+                                    SelectableIcon(
+                                        selected = settings.dualPage == option,
+                                        icon = when (option) {
+                                            DualPageMode.NONE -> FlowbornIcons.Close
+                                            DualPageMode.ROTATE -> FlowbornIcons.Refresh
+                                            DualPageMode.OPEN_BOOK -> FlowbornIcons.BookOpen
+                                        },
+                                        label = option.label,
+                                        onClick = { onUpdate { it.copy(dualPage = option) } },
+                                    )
+                                }
                             }
+                            HelperText("Shows 2 pages side by side in Dual Page layout.")
                         }
-                        HelperText("Shows 2 Images in 1 page, will look weird if the images aren't the same size")
                     }
                 }
 
@@ -153,23 +188,16 @@ fun ReaderSettingsScreen(
                     SettingsGroup {
                         SwitchRow(
                             title = "Over Scroll to Next/Previous Chapter",
-                            subtitle = null,
+                            subtitle = "Moves to the previous or next chapter at the last page when using volume buttons.",
                             checked = settings.overScrollChapter,
                             onCheckedChange = { value -> onUpdate { it.copy(overScrollChapter = value) } },
                         )
                         SectionDivider()
                         SwitchRow(
                             title = "True Colors",
-                            subtitle = "(32-bit color Mode) Reduces Banding on the images, may affect performance.",
+                            subtitle = "32-bit color mode. Reduces banding on images, may affect performance.",
                             checked = settings.trueColors,
                             onCheckedChange = { value -> onUpdate { it.copy(trueColors = value) } },
-                        )
-                        SectionDivider()
-                        SwitchRow(
-                            title = "Image Rotation",
-                            subtitle = null,
-                            checked = settings.imageRotation,
-                            onCheckedChange = { value -> onUpdate { it.copy(imageRotation = value) } },
                         )
                         SectionDivider()
                         SwitchRow(
@@ -178,34 +206,35 @@ fun ReaderSettingsScreen(
                             checked = settings.cropBorders,
                             onCheckedChange = { value -> onUpdate { it.copy(cropBorders = value) } },
                         )
+                        if (settings.layout == ReaderLayout.CONTINUOUS_STRIP) {
+                            SectionDivider()
+                            SwitchRow(
+                                title = "Spaced Pages",
+                                subtitle = null,
+                                checked = settings.spacedPages,
+                                onCheckedChange = { value -> onUpdate { it.copy(spacedPages = value) } },
+                            )
+                        }
                         SectionDivider()
                         SwitchRow(
-                            title = "Spaced Pages",
-                            subtitle = null,
-                            checked = settings.spacedPages,
-                            onCheckedChange = { value -> onUpdate { it.copy(spacedPages = value) } },
-                        )
-                        SectionDivider()
-                        SwitchRow(
-                            title = "Hide Scroll Bar",
-                            subtitle = null,
-                            checked = settings.hideScrollBar,
-                            onCheckedChange = { value -> onUpdate { it.copy(hideScrollBar = value) } },
-                        )
-                        SectionDivider()
-                        SwitchRow(
-                            title = "Hide Page",
+                            title = "Hide Page Number",
                             subtitle = null,
                             checked = settings.hidePage,
                             onCheckedChange = { value -> onUpdate { it.copy(hidePage = value) } },
                         )
-                        SectionDivider()
-                        SwitchRow(
-                            title = "Horizontal Size",
-                            subtitle = null,
-                            checked = settings.horizontalSize,
-                            onCheckedChange = { value -> onUpdate { it.copy(horizontalSize = value) } },
-                        )
+                        if (settings.layout != ReaderLayout.DUAL_PAGE) {
+                            SectionDivider()
+                            SwitchRow(
+                                title = "Fit Width",
+                                subtitle = if (settings.layout == ReaderLayout.VERTICAL_PAGE) {
+                                    "Fill screen width instead of fitting the whole page."
+                                } else {
+                                    "Fill the full screen width in continuous mode."
+                                },
+                                checked = settings.horizontalSize,
+                                onCheckedChange = { value -> onUpdate { it.copy(horizontalSize = value) } },
+                            )
+                        }
                         SectionDivider()
                         SwitchRow(
                             title = "Keep Screen On",
@@ -220,20 +249,26 @@ fun ReaderSettingsScreen(
                             checked = settings.volumeButtons,
                             onCheckedChange = { value -> onUpdate { it.copy(volumeButtons = value) } },
                         )
-                        SectionDivider()
-                        SwitchRow(
-                            title = "Wrap Images",
-                            subtitle = "Mostly useful for larger devices, removes space between images, if they exist.",
-                            checked = settings.wrapImages,
-                            onCheckedChange = { value -> onUpdate { it.copy(wrapImages = value) } },
-                        )
+                        if (settings.layout == ReaderLayout.CONTINUOUS_STRIP) {
+                            SectionDivider()
+                            SwitchRow(
+                                title = "Wrap Images",
+                                subtitle = "Removes gaps between pages for edge-to-edge reading.",
+                                checked = settings.wrapImages,
+                                onCheckedChange = { value -> onUpdate { it.copy(wrapImages = value) } },
+                            )
+                        }
                         SectionDivider()
                         SwitchRow(
                             title = "Manual Zoom (Pinch & Zoom)",
-                            subtitle = "Zoom in and out of pages manually using two-finger pinch and spread gestures.",
+                            subtitle = "Zoom in and out of pages manually using two-finger gestures.",
                             checked = settings.manualZoom,
                             onCheckedChange = { value -> onUpdate { it.copy(manualZoom = value) } },
-                            leading = { TwoFingerZoomGlyph(tint = if (settings.manualZoom) ReaderLavender else ReaderSecondary) },
+                            leading = {
+                                TwoFingerZoomGlyph(
+                                    tint = if (settings.manualZoom) colors.accent else colors.mistMuted,
+                                )
+                            },
                         )
                     }
                 }
@@ -241,6 +276,13 @@ fun ReaderSettingsScreen(
                 item {
                     SettingsGroup {
                         SectionHeader("Data Saver", settings.dataSaverMode.label)
+                        HelperText(
+                            when (settings.dataSaverMode) {
+                                DataSaverMode.DISABLED -> "Loads pages at the source's original resolution."
+                                DataSaverMode.AUTOMATIC -> "Uses data-saver sources and decodes images at 70% of Image Quality."
+                                DataSaverMode.CUSTOM -> "Uses data-saver sources and decodes at your Image Quality percentage."
+                            }
+                        )
                         IconOptionsRow {
                             DataSaverMode.entries.forEach { option ->
                                 SelectableIcon(
@@ -285,9 +327,11 @@ fun ReaderSettingsScreen(
 
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
+    val colors = LocalFlowbornColors.current
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = ReaderCard,
+        color = colors.inkRaised,
+        border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.08f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -301,6 +345,7 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
 
 @Composable
 private fun SectionHeader(title: String, value: String) {
+    val colors = LocalFlowbornColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -309,22 +354,23 @@ private fun SectionHeader(title: String, value: String) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = ReaderPrimary,
+            color = colors.mist,
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
-            color = ReaderSecondary,
+            color = colors.mistMuted,
         )
     }
 }
 
 @Composable
 private fun HelperText(text: String) {
+    val colors = LocalFlowbornColors.current
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = ReaderSecondary,
+        color = colors.mistMuted,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -348,12 +394,13 @@ private fun SelectableIcon(
     rotate: Float = 0f,
     onClick: () -> Unit,
 ) {
+    val colors = LocalFlowbornColors.current
     Surface(
         shape = CircleShape,
-        color = if (selected) ReaderLavender.copy(alpha = 0.16f) else ReaderBg,
-        border = androidx.compose.foundation.BorderStroke(
+        color = if (selected) colors.accent.copy(alpha = 0.16f) else colors.inkCard,
+        border = BorderStroke(
             width = 1.dp,
-            color = if (selected) ReaderLavender else ReaderSeparator,
+            color = if (selected) colors.accent else colors.mist.copy(alpha = 0.14f),
         ),
         modifier = Modifier.size(46.dp),
     ) {
@@ -361,7 +408,7 @@ private fun SelectableIcon(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (selected) ReaderLavender else ReaderSecondary,
+                tint = if (selected) colors.accent else colors.mistMuted,
                 modifier = Modifier
                     .size(20.dp)
                     .graphicsLayer { rotationZ = rotate },
@@ -372,11 +419,12 @@ private fun SelectableIcon(
 
 @Composable
 private fun SectionDivider() {
+    val colors = LocalFlowbornColors.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(ReaderSeparator),
+            .background(colors.mist.copy(alpha = 0.08f)),
     )
 }
 
@@ -388,6 +436,7 @@ private fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val colors = LocalFlowbornColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -395,12 +444,12 @@ private fun SwitchRow(
     ) {
         if (leading != null) leading()
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = ReaderPrimary)
+            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = colors.mist)
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = ReaderSecondary,
+                    color = colors.mistMuted,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -410,11 +459,11 @@ private fun SwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = ReaderBg,
-                checkedTrackColor = ReaderLavender,
-                uncheckedThumbColor = ReaderSecondary,
-                uncheckedTrackColor = Color(0xFF2A242F),
-                uncheckedBorderColor = ReaderSeparator,
+                checkedThumbColor = colors.ink,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.mistMuted,
+                uncheckedTrackColor = colors.inkCard,
+                uncheckedBorderColor = colors.mist.copy(alpha = 0.18f),
             ),
             modifier = Modifier.testTag("reader_switch_$title"),
         )
@@ -449,8 +498,9 @@ private fun QualityDotSlider(
     value: Int,
     onValueChange: (Int) -> Unit,
 ) {
+    val colors = LocalFlowbornColors.current
     val steps = QualitySteps
-    val selectedIndex = steps.indexOf(value).coerceAtLeast(0)
+    val selectedIndex = steps.indices.minByOrNull { kotlin.math.abs(steps[it] - value) } ?: 0
 
     Box(
         modifier = Modifier
@@ -459,14 +509,15 @@ private fun QualityDotSlider(
             .testTag("reader_quality_slider")
             .pointerInput(steps) {
                 awaitEachGesture {
+                    val inset = 10.dp.toPx()
                     val down = awaitFirstDown()
-                    updateQualityFromX(down.position.x, size.width.toFloat(), steps, onValueChange)
+                    updateQualityFromX(down.position.x, size.width.toFloat(), steps, onValueChange, inset)
                     down.consume()
                     var event = awaitPointerEvent()
                     while (event.changes.any { it.pressed }) {
                         val change = event.changes.firstOrNull()
                         if (change != null && change.pressed) {
-                            updateQualityFromX(change.position.x, size.width.toFloat(), steps, onValueChange)
+                            updateQualityFromX(change.position.x, size.width.toFloat(), steps, onValueChange, inset)
                             change.consume()
                         }
                         event = awaitPointerEvent()
@@ -476,12 +527,14 @@ private fun QualityDotSlider(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val count = steps.size
-            val gap = if (count > 1) size.width / (count - 1) else 0f
+            val inset = 10.dp.toPx()
+            val usable = (size.width - inset * 2).coerceAtLeast(1f)
+            val gap = if (count > 1) usable / (count - 1) else 0f
             for (index in 0 until count) {
-                val cx = gap * index
+                val cx = inset + gap * index
                 if (index == selectedIndex) {
                     drawRoundRect(
-                        color = ReaderLavender,
+                        color = colors.accent,
                         topLeft = Offset(cx - 2.dp.toPx(), size.height * 0.12f),
                         size = Size(4.dp.toPx(), size.height * 0.76f),
                         cornerRadius = CornerRadius(2.dp.toPx()),
@@ -489,22 +542,13 @@ private fun QualityDotSlider(
                 } else {
                     val active = index <= selectedIndex
                     drawCircle(
-                        color = if (active) ReaderLavender.copy(alpha = 0.55f) else ReaderSecondary.copy(alpha = 0.45f),
+                        color = if (active) colors.accent.copy(alpha = 0.55f) else colors.mistMuted.copy(alpha = 0.4f),
                         radius = 2.dp.toPx(),
                         center = Offset(cx, size.height / 2f),
                     )
                 }
             }
         }
-        Text(
-            text = "${steps[selectedIndex]}%",
-            style = MaterialTheme.typography.labelSmall,
-            color = ReaderLavender,
-            textAlign = TextAlign.End,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 0.dp),
-        )
     }
 }
 
@@ -513,9 +557,11 @@ private fun updateQualityFromX(
     width: Float,
     steps: List<Int>,
     onValueChange: (Int) -> Unit,
+    inset: Float = 0f,
 ) {
-    if (width <= 0f || steps.isEmpty()) return
-    val fraction = (x / width).coerceIn(0f, 1f)
+    val usable = width - inset * 2
+    if (usable <= 0f || steps.isEmpty()) return
+    val fraction = ((x - inset) / usable).coerceIn(0f, 1f)
     val index = (fraction * (steps.size - 1)).roundToInt().coerceIn(0, steps.lastIndex)
     onValueChange(steps[index])
 }

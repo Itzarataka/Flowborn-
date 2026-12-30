@@ -20,11 +20,9 @@ class ReaderSettingsTest {
         assertEquals(ReaderDirection.TOP_TO_BOTTOM, settings.direction)
         assertEquals(DualPageMode.NONE, settings.dualPage)
         assertTrue(settings.overScrollChapter)
-        assertFalse(settings.trueColors)
-        assertTrue(settings.imageRotation)
+        assertTrue(settings.trueColors)
         assertFalse(settings.cropBorders)
-        assertTrue(settings.spacedPages)
-        assertFalse(settings.hideScrollBar)
+        assertFalse(settings.spacedPages)
         assertFalse(settings.hidePage)
         assertTrue(settings.horizontalSize)
         assertFalse(settings.keepScreenOn)
@@ -42,6 +40,24 @@ class ReaderSettingsTest {
         assertEquals(10, ReaderSettings(imageQuality = 8).normalized().imageQuality)
         assertEquals(100, ReaderSettings(imageQuality = 250).normalized().imageQuality)
         assertEquals(100, ReaderSettings(imageQuality = 100).normalized().imageQuality)
+    }
+
+    @Test
+    fun normalizedKeepsDirectionCompatibleWithLayout() {
+        assertEquals(
+            ReaderDirection.TOP_TO_BOTTOM,
+            ReaderSettings(
+                layout = ReaderLayout.CONTINUOUS_STRIP,
+                direction = ReaderDirection.RIGHT_TO_LEFT,
+            ).normalized().direction,
+        )
+        assertEquals(
+            ReaderDirection.RIGHT_TO_LEFT,
+            ReaderSettings(
+                layout = ReaderLayout.DUAL_PAGE,
+                direction = ReaderDirection.RIGHT_TO_LEFT,
+            ).normalized().direction,
+        )
     }
 
     @Test
