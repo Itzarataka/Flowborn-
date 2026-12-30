@@ -2,6 +2,22 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-1 - 2026-12-30
+
+### Changed
+
+- Rebuilt Flowborn with a new library, sources, downloads, history, reader, and settings experience while keeping the Flowborn name, icons, splash screen, and existing app ID.
+- Added support for external source extensions and extension stores.
+- Added built-in tracking for AniList, MyAnimeList, and Kitsu, along with additional optional trackers and account management.
+- Added expanded backup and restore options covering library entries, categories, reading history, settings, and extension stores.
+- Added configurable reader layouts, page transitions, reading directions, themes, and navigation options.
+- Updated Flowborn icons, splash screen, About screen, help links, and documentation to Flowborn-only branding.
+- Disabled automatic app-update checks and removed third-party support, donation, social, and development links from the user interface.
+
+### Removed
+
+- Removed the previous custom provider dashboard, legacy custom reader and source screens, and Discord Rich Presence integration.
+
 ## v1.2.0-beta-6 - 2026-12-30
 
 ### Changed

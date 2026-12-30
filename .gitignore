@@ -1,24 +1,26 @@
-*.iml
+# Build files
 .gradle
 .kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
+build
 .cxx
+app/src/main/assets/cert.pem
+app/src/main/assets/filterlists/
+
+# IDE files
+*.iml
+.idea/*
+!.idea/icon.svg
+/captures
+
+# Configuration files
+keystore.properties
 local.properties
-.env
-debug.keystore
-*.jks
-*.keystore
-/dist
-/*.apk
-*-debug.log
+
+# macOS specific files
+.DS_Store
+
+*.diff
+*.patch
+*.orig
+*.rej
 
