@@ -16,6 +16,12 @@ Release assets use the name `Flowborn-release.apk`. These are optimized release 
 
 ## What's New
 
+### v1.2.0-beta-6
+
+- Library cards no longer show a trash icon; long-press a card or use the Details bookmark to remove a title.
+- Tracker sync is manual-only. Tap the refresh icon in Library to sync connected AniList, MAL, and Kitsu accounts with progress and last-successful-sync time.
+- Reader controls now sit in a responsive floating bottom overlay without a redundant back button; Reader Settings has a scroll-to-top button.
+
 ### v1.2.0-beta-5
 
 - Fixed Discord Rich Presence publishing through Discord's local RPC so reading activity appears in Discord without linking an account.
@@ -41,7 +47,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history. GitHub release notes use 
 - Browse and search manga, manhwa, manhua, and light novels from AniList, MyAnimeList, and Kitsu.
 - Switch providers from a modern animated panel with health status and account controls.
 - Connect AniList, MAL, or Kitsu accounts with independent encrypted sessions.
-- Sync library progress and reading status both ways with connected trackers.
+- Manually sync library progress and reading status both ways with connected trackers on demand.
 - Show Discord Rich Presence while browsing Flowborn or reading a title and chapter, with a Settings toggle to turn it on or off.
 - Read chapters with configurable reading modes, page fit, pinch-to-zoom, and optional tap-edge page navigation.
 - Connect a Discord account from Settings using Discord OAuth.

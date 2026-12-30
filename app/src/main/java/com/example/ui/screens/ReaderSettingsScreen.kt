@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -22,8 +28,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +40,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -52,6 +64,7 @@ import com.example.domain.model.ReaderLayout
 import com.example.domain.model.ReaderSettings
 import com.example.ui.components.FlowbornIcons
 import com.example.ui.theme.LocalFlowbornColors
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -62,6 +75,13 @@ fun ReaderSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalFlowbornColors.current
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val showScrollToTop by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
     BackHandler(onBack = onBack)
     val isVerticalLayout = settings.layout == ReaderLayout.CONTINUOUS_STRIP ||
         settings.layout == ReaderLayout.VERTICAL_PAGE
@@ -101,7 +121,13 @@ fun ReaderSettingsScreen(
                 )
             }
 
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -324,6 +350,32 @@ fun ReaderSettingsScreen(
                             subtitle = null,
                             checked = settings.skipJpeg,
                             onCheckedChange = { value -> onUpdate { it.copy(skipJpeg = value) } },
+                        )
+                    }
+                }
+            }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showScrollToTop,
+                    enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.86f),
+                    exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.86f),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(18.dp),
+                ) {
+                    FloatingActionButton(
+                        onClick = {
+                            coroutineScope.launch { listState.animateScrollToItem(0) }
+                        },
+                        shape = CircleShape,
+                        containerColor = colors.accent,
+                        contentColor = colors.ink,
+                        modifier = Modifier.testTag("reader_settings_scroll_top"),
+                    ) {
+                        Icon(
+                            imageVector = FlowbornIcons.ArrowUp,
+                            contentDescription = "Scroll to top",
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }

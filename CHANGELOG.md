@@ -2,6 +2,15 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.2.0-beta-6 - 2026-12-30
+
+### Changed
+
+- Removed the trash icon from library cards while keeping removal available by long-pressing a card or using the bookmark action on Details.
+- Tracker sync is now manual-only: opening the app, switching tabs, or returning from the background never starts an automatic AniList, MAL, or Kitsu library sync. The Library refresh button shows progress, blocks duplicate requests, and displays the last successful sync time.
+- Consolidated reader controls into a responsive floating bottom overlay and removed the redundant in-overlay back button while preserving system back navigation.
+- Added a smooth scroll-to-top button to Reader Settings that appears only after scrolling down.
+
 ## v1.2.0-beta-5 - 2026-12-30
 
 ### Added

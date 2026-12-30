@@ -8,8 +8,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,9 +33,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +75,8 @@ import com.example.ui.components.brandAccent
 import com.example.ui.components.ProviderLogoMark
 import com.example.ui.theme.LocalFlowbornColors
 import com.example.ui.theme.Mint
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun LibraryScreen(
@@ -92,6 +97,17 @@ fun LibraryScreen(
     val context = LocalContext.current
     val isKitsuSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
     var showKitsuConnect by remember { mutableStateOf(false) }
+    var pendingRemove by remember { mutableStateOf<LibraryEntity?>(null) }
+    val lastSyncLabel = remember(state.syncStatus.lastSyncMs) {
+        if (state.syncStatus.lastSyncMs > 0L) {
+            "Last successful sync: " + DateFormat.getDateTimeInstance(
+                DateFormat.MEDIUM,
+                DateFormat.SHORT,
+            ).format(Date(state.syncStatus.lastSyncMs))
+        } else {
+            "Last successful sync: never"
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -120,6 +136,37 @@ fun LibraryScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = if (state.syncStatus.isSyncing) colors.inkCardHover else providerAccent,
+                border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.10f)),
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !state.syncStatus.isSyncing) {
+                        viewModel.syncTrackersNow()
+                    }
+                    .testTag("library_sync_now_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (state.syncStatus.isSyncing) {
+                        CircularProgressIndicator(
+                            color = providerAccent,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = FlowbornIcons.Sync,
+                            contentDescription = "Sync trackers now",
+                            tint = colors.ink,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             ProviderSwitcherToolbarButton(
                 activeProvider = state.activeProvider,
                 health = state.activeHealth,
@@ -205,44 +252,29 @@ fun LibraryScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    Surface(
-                        shape = CircleShape,
-                        color = providerAccent,
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(CircleShape)
-                            .clickable(enabled = !state.syncStatus.isSyncing) {
-                                viewModel.syncTrackersNow()
-                            }
-                            .testTag("library_sync_now_button"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            if (state.syncStatus.isSyncing) {
-                                CircularProgressIndicator(
-                                    color = colors.ink,
-                                    modifier = Modifier.size(13.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = FlowbornIcons.Sync,
-                                    contentDescription = "Sync trackers now",
-                                    tint = colors.ink,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                            Text(
-                                text = stringResource(R.string.sync_now),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.ink,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                    val connectedCount = ApiProvider.entries.count {
+                        state.authStateMap[it]?.isAuthenticated == true
                     }
+                    Text(
+                        text = when {
+                            state.syncStatus.isSyncing -> "Syncing…"
+                            connectedCount > 0 -> "$connectedCount connected"
+                            else -> "Connect"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (state.syncStatus.isSyncing) providerAccent else colors.mistMuted,
+                    )
+                }
+
+                if (state.syncStatus.isSyncing) {
+                    LinearProgressIndicator(
+                        color = providerAccent,
+                        trackColor = colors.mist.copy(alpha = 0.08f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                    )
                 }
 
                 state.syncStatus.lastSummary?.let { summary ->
@@ -250,10 +282,17 @@ fun LibraryScreen(
                         text = summary,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (state.syncStatus.isError) colors.coral else colors.mistMuted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+
+                Text(
+                    text = lastSyncLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.mistDim,
+                    modifier = Modifier.testTag("library_last_sync_time"),
+                )
             }
         }
 
@@ -434,7 +473,7 @@ fun LibraryScreen(
                             item = item,
                             accent = providerAccent,
                             onOpen = { onOpenDetails(item) },
-                            onRemove = { viewModel.removeItem(item.mediaId) },
+                            onLongPress = { pendingRemove = item },
                         )
                     }
                 }
@@ -454,6 +493,34 @@ fun LibraryScreen(
                 }
             },
             onDismiss = { showKitsuConnect = false },
+        )
+    }
+
+    pendingRemove?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingRemove = null },
+            containerColor = colors.inkRaised,
+            titleContentColor = colors.mist,
+            textContentColor = colors.mistMuted,
+            title = { Text("Remove from library?") },
+            text = {
+                Text("\"${target.title}\" will be removed from your local shelf. Your reading history stays intact.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeItem(target.mediaId)
+                        pendingRemove = null
+                    },
+                ) {
+                    Text("Remove", color = colors.coral)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemove = null }) {
+                    Text("Cancel", color = colors.mistMuted)
+                }
+            },
         )
     }
 }
@@ -492,12 +559,13 @@ private fun StatusPillChip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibraryPosterCard(
     item: LibraryEntity,
     accent: Color,
     onOpen: () -> Unit,
-    onRemove: () -> Unit,
+    onLongPress: () -> Unit,
 ) {
     val colors = LocalFlowbornColors.current
     val kind = runCatching { MediaKind.valueOf(item.kind) }.getOrDefault(MediaKind.MANGA)
@@ -506,7 +574,8 @@ private fun LibraryPosterCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpen),
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
+            .testTag("library_card_${item.mediaId}"),
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -540,19 +609,6 @@ private fun LibraryPosterCard(
                         .align(Alignment.TopStart)
                         .padding(6.dp),
                 )
-                IconButton(
-                    onClick = onRemove,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(34.dp),
-                ) {
-                    Icon(
-                        imageVector = FlowbornIcons.Trash,
-                        contentDescription = "Remove from library",
-                        tint = Color.White.copy(alpha = 0.88f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
 
                 Row(
                     modifier = Modifier

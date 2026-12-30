@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -146,10 +145,13 @@ class TrackerSyncManager(
      * Full bi-directional sync ("there to here" + "here to there") across all connected accounts.
      */
     suspend fun syncBidirectional(pushLocal: Boolean = true): Result<String> = withContext(Dispatchers.IO) {
-        syncMutex.withLock {
+        if (!syncMutex.tryLock()) {
+            return@withContext Result.failure(IllegalStateException("Sync already in progress"))
+        }
+        try {
             val connected = connectedProviders()
             if (connected.isEmpty()) {
-                return@withLock Result.failure(IllegalStateException("Connect AniList, MAL, or Kitsu first"))
+                return@withContext Result.failure(IllegalStateException("Connect AniList, MAL, or Kitsu first"))
             }
 
             _syncStatus.value = _syncStatus.value.copy(
@@ -212,8 +214,12 @@ class TrackerSyncManager(
                 }
             }
 
+            val failed = errors.isNotEmpty() && pulledCount == 0 && pushedCount == 0
             val now = System.currentTimeMillis()
-            settingsPreferences.setLastTrackerSyncMs(now)
+            val previousLastSyncMs = _syncStatus.value.lastSyncMs
+            if (!failed) {
+                settingsPreferences.setLastTrackerSyncMs(now)
+            }
             val summary = buildString {
                 append("Synced ${connected.joinToString("/") { it.shortBadge }}: ")
                 append("$pulledCount updated, $pushedCount pushed")
@@ -221,16 +227,18 @@ class TrackerSyncManager(
             }
             _syncStatus.value = TrackerSyncStatus(
                 isSyncing = false,
-                lastSyncMs = now,
+                lastSyncMs = if (failed) previousLastSyncMs else now,
                 lastSummary = summary,
-                isError = errors.isNotEmpty() && pulledCount == 0 && pushedCount == 0,
+                isError = failed,
             )
 
-            if (errors.isNotEmpty() && pulledCount == 0 && pushedCount == 0) {
+            if (failed) {
                 Result.failure(IllegalStateException(errors.joinToString(" • ")))
             } else {
                 Result.success(summary)
             }
+        } finally {
+            syncMutex.unlock()
         }
     }
 

@@ -19,8 +19,8 @@ android {
     applicationId = "com.aistudio.flowborn.k9xmq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 12
-    versionName = "1.2.0-beta-5"
+    versionCode = 13
+    versionName = "1.2.0-beta-6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

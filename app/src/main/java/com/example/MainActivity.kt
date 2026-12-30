@@ -120,7 +120,6 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SettingsViewModel
 import com.example.ui.theme.FlowbornTheme
 import com.example.ui.theme.LocalFlowbornColors
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -196,15 +195,9 @@ class MainActivity : ComponentActivity() {
                 container.providerSettingsManager.handleOAuthRedirect(uri)
                     .onSuccess { account ->
                         container.apiProviderManager.postToast(
-                            "Connected ${account.displayName} account${if (account.isTracker) " — syncing library…" else ""}",
+                            "Connected ${account.displayName} account",
                             isError = false,
                         )
-                        if (account.isTracker) {
-                            container.trackerSyncManager.syncBidirectional(pushLocal = true)
-                                .onSuccess { summary ->
-                                    container.apiProviderManager.postToast(summary, isError = false)
-                                }
-                        }
                     }
                     .onFailure { err ->
                         container.apiProviderManager.postToast(
@@ -283,9 +276,6 @@ private fun FlowbornRootScaffold(container: AppContainer) {
     val switchPhase by container.apiProviderManager.switchPhase.collectAsStateWithLifecycle()
     val toast by container.apiProviderManager.toast.collectAsStateWithLifecycle()
     val pendingConfirmation by container.apiProviderManager.pendingConfirmation.collectAsStateWithLifecycle()
-    val userSettings by container.settingsPreferences.settingsFlow.collectAsStateWithLifecycle(
-        initialValue = UserSettings()
-    )
 
     val providerAccent by animateColorAsState(
         targetValue = activeProvider.brandAccent(),
@@ -338,15 +328,8 @@ private fun FlowbornRootScaffold(container: AppContainer) {
         }
     }
 
-    // Quiet background pull from connected trackers (AniList / MAL / Kitsu) on launch when Auto-Sync is enabled.
-    // Deferred so the home feed and cover art are not competing for bandwidth during cold start.
-    LaunchedEffect(Unit) {
-        if (!userSettings.autoTrackerSync) return@LaunchedEffect
-        delay(3500L)
-        if (container.trackerSyncManager.connectedProviders().isNotEmpty()) {
-            container.trackerSyncManager.syncBidirectional(pushLocal = false)
-        }
-    }
+    // Tracker sync is manual-only. Opening the app, switching tabs, or returning
+    // from the background never starts a network sync automatically.
 
     val showTopLevelNav = currentDest?.let { dest ->
         TOP_LEVEL_DESTINATIONS.any { dest.hasRoute(it.routeClass) }
@@ -671,10 +654,7 @@ private fun FlowbornRootScaffold(container: AppContainer) {
                                         )
                                     }
                                 )
-                                ReaderScreen(
-                                    viewModel = vm,
-                                    onBack = { navController.popBackStack() },
-                                )
+                                ReaderScreen(viewModel = vm)
                             }
                         }
 
@@ -762,10 +742,6 @@ private fun FlowbornRootScaffold(container: AppContainer) {
                                         "Connected Kitsu as ${state.username ?: "Kitsu Member"}",
                                         isError = false,
                                     )
-                                    container.trackerSyncManager.syncBidirectional(pushLocal = false)
-                                        .onSuccess { summary ->
-                                            container.apiProviderManager.postToast(summary, isError = false)
-                                        }
                                 }
                                 .onFailure { err ->
                                     container.apiProviderManager.postToast(

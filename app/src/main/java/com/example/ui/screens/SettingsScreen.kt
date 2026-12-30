@@ -179,7 +179,7 @@ fun SettingsScreen(
                                 color = colors.mist,
                             )
                             Text(
-                                text = "Automatically push chapters & reading status to connected trackers and pull updates on launch.",
+                                text = "Automatically push chapter and status changes to connected trackers. Full library pulls happen only when you tap Sync Now.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.mistMuted,
                             )
@@ -236,18 +236,28 @@ fun SettingsScreen(
                         }
                     }
 
-                    val lastSyncedLabel = remember(syncStatus.lastSyncMs, syncStatus.lastSummary) {
-                        syncStatus.lastSummary ?: if (syncStatus.lastSyncMs > 0L) {
-                            "Last synced at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(syncStatus.lastSyncMs))
+                    val lastSyncedLabel = remember(syncStatus.lastSyncMs) {
+                        if (syncStatus.lastSyncMs > 0L) {
+                            "Last successful sync: " + DateFormat.getDateTimeInstance(
+                                DateFormat.MEDIUM,
+                                DateFormat.SHORT,
+                            ).format(Date(syncStatus.lastSyncMs))
                         } else {
-                            "Connect one or more accounts below to enable two-way library & chapter sync."
+                            "Last successful sync: never"
                         }
                     }
                     Text(
                         text = lastSyncedLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (syncStatus.isError) colors.coral else colors.mistMuted,
+                        color = colors.mistDim,
                     )
+                    syncStatus.lastSummary?.let { summary ->
+                        Text(
+                            text = summary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (syncStatus.isError) colors.coral else colors.mistMuted,
+                        )
+                    }
 
                     HorizontalDivider(color = colors.mist.copy(alpha = 0.08f))
 

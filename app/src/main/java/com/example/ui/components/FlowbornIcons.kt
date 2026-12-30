@@ -37,6 +37,7 @@ object FlowbornIcons {
     }
     val ArrowBack: ImageVector by lazy { vector("Flowborn.ArrowBack") { stroke { moveTo(20f, 12f); lineTo(4.5f, 12f); moveTo(10.5f, 5.8f); lineTo(4.3f, 12f); lineTo(10.5f, 18.2f) } } }
     val ArrowForward: ImageVector by lazy { vector("Flowborn.ArrowForward") { stroke { moveTo(4f, 12f); lineTo(19.5f, 12f); moveTo(13.5f, 5.8f); lineTo(19.7f, 12f); lineTo(13.5f, 18.2f) } } }
+    val ArrowUp: ImageVector by lazy { vector("Flowborn.ArrowUp") { stroke { moveTo(12f, 20f); lineTo(12f, 4.5f); moveTo(5.8f, 10.5f); lineTo(12f, 4.3f); lineTo(18.2f, 10.5f) } } }
     val OpenInNew: ImageVector by lazy {
         vector("Flowborn.OpenInNew") {
             stroke { moveTo(13.5f, 4f); lineTo(20f, 4f); lineTo(20f, 10.5f); moveTo(20f, 4f); lineTo(10.8f, 13.2f) }

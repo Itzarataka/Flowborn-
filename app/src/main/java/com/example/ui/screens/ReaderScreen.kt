@@ -135,7 +135,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun ReaderScreen(
     viewModel: ReaderViewModel,
-    onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val readerSettings by viewModel.readerSettings.collectAsStateWithLifecycle()
@@ -764,143 +763,117 @@ fun ReaderScreen(
         }
         }
 
-        // Top Floating HUD
+        // Floating bottom control overlay. Controls stay anchored near the bottom edge
+        // and constrain their width on large/landscape screens so content remains visible.
         AnimatedVisibility(
             visible = hudVisible,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(140)),
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                    )
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Surface(
-                color = colors.ink.copy(alpha = 0.95f),
-                border = BorderStroke(0.5.dp, colors.mist.copy(alpha = 0.10f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(
-                                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                            )
-                        )
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("reader_back_button"),
-                    ) {
-                        Icon(
-                            imageVector = FlowbornIcons.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = colors.mist,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp),
-                    ) {
-                        Text(
-                            text = state.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.mist,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val subtitle = state.currentChapter?.displayLabel
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { "$it · ${state.activeSourceName}" }
-                            ?: state.activeSourceName
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(
-                        onClick = { showSourceSheet = true },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("reader_source_switcher"),
-                    ) {
-                        Icon(
-                            imageVector = FlowbornIcons.SwapHoriz,
-                            contentDescription = "Switch Source",
-                            tint = colors.accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    if (!state.isNovel && state.contentType != ReaderContentType.NOVEL_TEXT) {
-                        IconButton(
-                            onClick = viewModel::toggleDataSaver,
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                imageVector = FlowbornIcons.Download,
-                                contentDescription = "Toggle Data Saver",
-                                tint = if (state.dataSaver) colors.accent else colors.mistMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { showReaderSettings = true },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("reader_settings_button"),
-                    ) {
-                        Icon(
-                            imageVector = FlowbornIcons.Settings,
-                            contentDescription = "Reader Settings",
-                            tint = colors.mist,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = { showChapterSheet = true },
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = FlowbornIcons.List,
-                            contentDescription = "Chapters",
-                            tint = colors.mist,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        // Bottom Floating HUD
-        AnimatedVisibility(
-            visible = hudVisible,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(140)),
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            Surface(
-                color = colors.ink.copy(alpha = 0.95f),
-                border = BorderStroke(0.5.dp, colors.mist.copy(alpha = 0.10f)),
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = colors.ink.copy(alpha = 0.94f),
+                border = BorderStroke(0.75.dp, colors.mist.copy(alpha = 0.12f)),
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .testTag("reader_control_overlay"),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(
-                                WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
-                            )
-                        )
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 4.dp),
+                        ) {
+                            Text(
+                                text = state.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.mist,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val subtitle = state.currentChapter?.displayLabel
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { "$it · ${state.activeSourceName}" }
+                                ?: state.activeSourceName
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(
+                            onClick = { showSourceSheet = true },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("reader_source_switcher"),
+                        ) {
+                            Icon(
+                                imageVector = FlowbornIcons.SwapHoriz,
+                                contentDescription = "Switch Source",
+                                tint = colors.accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        if (!state.isNovel && state.contentType != ReaderContentType.NOVEL_TEXT) {
+                            IconButton(
+                                onClick = viewModel::toggleDataSaver,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    imageVector = FlowbornIcons.Download,
+                                    contentDescription = "Toggle Data Saver",
+                                    tint = if (state.dataSaver) colors.accent else colors.mistMuted,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { showReaderSettings = true },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("reader_settings_button"),
+                        ) {
+                            Icon(
+                                imageVector = FlowbornIcons.Settings,
+                                contentDescription = "Reader Settings",
+                                tint = colors.mist,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { showChapterSheet = true },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = FlowbornIcons.List,
+                                contentDescription = "Chapters",
+                                tint = colors.mist,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+
                     val progressText = when {
                         state.contentType == ReaderContentType.NOVEL_TEXT && state.novelParagraphs.isNotEmpty() -> {
                             "¶ ${state.currentPageIndex + 1} / ${state.novelParagraphs.size} • ~${state.estimatedMinutes.coerceAtLeast(1)}m"

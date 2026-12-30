@@ -131,6 +131,7 @@ class LibraryViewModel(
     }
 
     fun syncTrackersNow() {
+        if (trackerSyncManager.syncStatus.value.isSyncing) return
         viewModelScope.launch {
             trackerSyncManager.syncBidirectional(pushLocal = true)
                 .onSuccess { summary -> apiProviderManager.postToast(summary, isError = false) }
@@ -167,8 +168,6 @@ class LibraryViewModel(
                     isError = false,
                 )
                 onFinished(true)
-                trackerSyncManager.syncBidirectional(pushLocal = false)
-                    .onSuccess { summary -> apiProviderManager.postToast(summary, isError = false) }
             }.onFailure { err ->
                 apiProviderManager.postToast(err.message ?: "Kitsu sign-in failed", isError = true)
                 onFinished(false)
@@ -362,6 +361,7 @@ class SettingsViewModel(
     }
 
     fun syncTrackersNow() {
+        if (trackerSyncManager.syncStatus.value.isSyncing) return
         viewModelScope.launch {
             trackerSyncManager.syncBidirectional(pushLocal = true)
                 .onSuccess { _statusBanner.value = it }
@@ -448,8 +448,6 @@ class SettingsViewModel(
             result.onSuccess { state ->
                 _statusBanner.value = "Connected Kitsu as ${state.username ?: "Kitsu Member"}"
                 onFinished(true)
-                trackerSyncManager.syncBidirectional(pushLocal = false)
-                    .onSuccess { _statusBanner.value = it }
             }.onFailure { err ->
                 _statusBanner.value = err.message ?: "Kitsu sign-in failed"
                 onFinished(false)
