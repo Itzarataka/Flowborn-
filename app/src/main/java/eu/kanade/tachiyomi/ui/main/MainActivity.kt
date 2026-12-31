@@ -68,6 +68,7 @@ import eu.kanade.presentation.manga.components.PinchZoomOverlayHost
 import eu.kanade.presentation.more.AppMigratingScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoreDeepLinkEvent
 import eu.kanade.presentation.more.settings.screen.openSettings
+import eu.kanade.tachiyomi.data.discord.DiscordPresenceManager
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.extension.ExtensionManager
@@ -84,6 +85,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -184,6 +186,17 @@ class MainActivity : BaseActivity() {
         if (!isTaskRoot) {
             finish()
             return
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                preferences.discordRichPresence.changes().collect { enabled ->
+                    if (enabled) {
+                        DiscordPresenceManager.showBrowsing()
+                    }
+                    DiscordPresenceManager.setEnabled(this@MainActivity, enabled)
+                }
+            }
         }
 
         setComposeContent {
@@ -352,6 +365,20 @@ class MainActivity : BaseActivity() {
         if (isLaunch && libraryPreferences.autoClearChapterCache.get()) {
             lifecycleScope.launch { chapterCache.clear() }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (preferences.discordRichPresence.get()) {
+            DiscordPresenceManager.showBrowsing()
+        }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            DiscordPresenceManager.stop()
+        }
+        super.onDestroy()
     }
 
     override fun onProvideAssistContent(outContent: AssistContent) {

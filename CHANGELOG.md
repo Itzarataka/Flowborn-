@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-4 - 2026-12-31
+
+Restored and upgraded Discord Rich Presence: shows the Flowborn logo, uses Watching with Reading details instead of Playing, and publishes the current manga, manhwa, manhua, or light novel title and chapter live to Discord. Added a Discord Rich Presence toggle in Advanced settings, deduplicated presence updates, and removed unused Discord voice and OAuth components and permissions.
+
 ## v1.3.0-beta-3 - 2026-12-31
 
 Polished Discover and AniList details with cleaner synopses, inclusive seasonal dates, search/filter loading feedback, back handling, improved scroll and pagination behavior, deduplicated Spotlight, inset-aware layouts, and partial-data resilience. Fixed the in-app Flowborn logo and notification icons.

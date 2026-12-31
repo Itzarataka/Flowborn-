@@ -127,11 +127,26 @@ data object SettingsAdvancedScreen : SearchableSettings {
             ),
             getBackgroundActivityGroup(),
             getDataGroup(),
+            getDiscordGroup(basePreferences = basePreferences),
             getNetworkGroup(networkPreferences = networkPreferences),
             getAdBlockingGroup(adBlockPreferences = adBlockPreferences),
             getLibraryGroup(libraryPreferences = libraryPreferences),
             getReaderGroup(basePreferences = basePreferences),
             getExtensionsGroup(basePreferences = basePreferences),
+        )
+    }
+
+    @Composable
+    private fun getDiscordGroup(basePreferences: BasePreferences): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.label_discord),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = basePreferences.discordRichPresence,
+                    title = stringResource(MR.strings.pref_discord_rich_presence),
+                    subtitle = stringResource(MR.strings.pref_discord_rich_presence_summary),
+                ),
+            ),
         )
     }
 

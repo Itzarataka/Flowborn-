@@ -87,3 +87,6 @@
     public <init>();
     public void destroy();
 }
+
+# Discord Rich Presence JNI bridge
+-keep class eu.kanade.tachiyomi.data.discord.DiscordPresenceManager { *; }

@@ -32,10 +32,15 @@ android {
     defaultConfig {
         applicationId = "com.aistudio.flowborn.k9xmq"
 
-        versionCode = 16
-        versionName = "1.3.0-beta-3"
+        versionCode = 17
+        versionName = "1.3.0-beta-4"
 
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
+        buildConfigField(
+            "String",
+            "DISCORD_CLIENT_ID",
+            "\"${System.getenv("DISCORD_CLIENT_ID") ?: "1579747890220498996"}\"",
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -114,6 +119,7 @@ android {
         viewBinding = true
         buildConfig = true
         aidl = true
+        prefab = true
     }
 
     lint {
@@ -254,6 +260,9 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.bundles.markdown)
     implementation(libs.materialKolor)
+
+    // Discord Rich Presence
+    implementation("com.discord:discord_partner_sdk:1.0@aar")
 
     // Logging
     implementation(libs.logcat)

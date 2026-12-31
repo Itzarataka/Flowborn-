@@ -86,6 +86,7 @@ import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.discord.DiscordPresenceManager
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -118,6 +119,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -208,8 +210,29 @@ class ReaderActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                preferences.discordRichPresence.changes().collect { enabled ->
+                    DiscordPresenceManager.setEnabled(this@ReaderActivity, enabled)
+                }
+            }
+        }
+
         setComposeContent {
             val state by viewModel.state.collectAsState()
+            val discordMangaTitle = state.manga?.title.orEmpty()
+            val discordChapter = state.currentChapter?.chapter
+            val discordChapterName = discordChapter?.name.orEmpty()
+            val discordChapterNumber = discordChapter?.number.orEmpty()
+            LaunchedEffect(discordMangaTitle, discordChapterName, discordChapterNumber) {
+                if (discordMangaTitle.isNotBlank()) {
+                    DiscordPresenceManager.showReader(
+                        title = discordMangaTitle,
+                        chapterName = discordChapterName,
+                        chapterNumber = discordChapterNumber,
+                    )
+                }
+            }
             val general by settingsViewModel.general.collectAsState()
             val showPageNumber by readerPreferences.showPageNumber.collectAsState()
             val flashOnPageChange by readerPreferences.flashOnPageChange.collectAsState()
@@ -450,6 +473,9 @@ class ReaderActivity : BaseActivity() {
      * Called when the activity is destroyed. Cleans up the viewer and any view.
      */
     override fun onDestroy() {
+        if (isFinishing) {
+            DiscordPresenceManager.showBrowsing()
+        }
         super.onDestroy()
         viewer?.destroy()
         menuToggleToast?.cancel()

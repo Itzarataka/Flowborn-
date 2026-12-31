@@ -39,6 +39,11 @@ class BasePreferences(
 
     val highQualityRenderer: Preference<Boolean> = preferenceStore.getBoolean("pref_high_quality_renderer_key", false)
 
+    val discordRichPresence: Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_discord_rich_presence",
+        true,
+    )
+
     val installationId: Preference<String> = preferenceStore.getString(Preference.appStateKey("installation_id"), "")
 
     val skippedAppUpdate: Preference<String> = preferenceStore.getString(
