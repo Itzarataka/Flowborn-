@@ -1,35 +1,55 @@
+<div align="center">
+
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Flowborn logo" title="Flowborn" width="96" />
+
 # Flowborn
 
-Flowborn is a free and open-source Android app for discovering, organizing, and reading manga, manhwa, manhua, and light novels. It combines a modern library and reader experience with source extensions, built-in tracking, offline backups, and a customizable interface.
+### A modern, local-first reader and library manager for Android
+
+Discover, organize, and read manga, manhwa, manhua, and light novels with a clean interface, powerful reader controls, and built-in tracking.
+
+[![Latest release](https://img.shields.io/github/v/release/Itzarataka/Flowborn-?include_prereleases&label=release&labelColor=27303D&color=0877d2)](https://github.com/Itzarataka/Flowborn-/releases)
+[![Downloads](https://img.shields.io/github/downloads/Itzarataka/Flowborn-/total?label=downloads&labelColor=27303D&color=0877d2&logo=github&logoColor=white)](https://github.com/Itzarataka/Flowborn-/releases)
+[![License](https://img.shields.io/github/license/Itzarataka/Flowborn-?label=license&labelColor=27303D&color=0877d2)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&labelColor=27303D)](https://developer.android.com/about/versions/oreo)
+
+**Requires Android 8.0 (API 26) or newer.**
+
+</div>
+
+> **Flowborn is an independent, open-source client. It ships with no content and hosts no manga, anime, manhua, manhwa, or light-novel sources.** Source extensions and content are provided by third parties or configured by the user.
 
 ## Download
 
-Download the latest build from the [Releases page](https://github.com/Itzarataka/Flowborn-/releases).
+Download the newest build from the [Releases page](https://github.com/Itzarataka/Flowborn-/releases).
 
-Release assets use the name `Flowborn-release.apk`. These are optimized release builds, not debug builds. If the newest release is marked as a pre-release, open that tag from the Releases page to download it.
+Release assets are named `Flowborn-release.apk` and are optimized release builds, not debug builds. Flowborn is currently in beta: open the newest `v*-beta*` tag on the Releases page to download it. The GitHub `latest` shortcut only resolves to the newest non-prerelease build, so it may not show the newest beta.
 
-> The GitHub `latest` download shortcut only resolves to the newest non-prerelease. While Flowborn is in beta, use the Releases page and choose the newest `v*-beta*` tag.
+> **Back up your library before installing a major update.** Beta builds may change behavior, data formats, or signing keys.
 
 ## Features
 
-- Organize and browse your library with categories, custom covers, filtering, and search.
-- Add external source extensions and extension stores.
-- Built-in tracking for AniList, MyAnimeList, and Kitsu, plus additional optional trackers.
-- Read chapters with configurable layouts, reading directions, page transitions, and reader controls.
-- Download chapters for offline reading, with download queue management.
-- Keep your library, reading history, and settings safe with backup and restore.
-- Use light, dark, AMOLED, and multiple accent themes.
-- Locale support for many languages.
+- **AniList-powered Discover** — Trending spotlight, seasonal picks, popular and top-rated titles, genre filters, search, and detailed title pages with stats, synopsis, relations, recommendations, and quick source lookup.
+- **Library management** — Organize titles with categories, custom covers, filtering, search, and manual tracker sync.
+- **Configurable reader** — Multiple reading layouts, directions, page transitions, reader controls, and a movable bottom control overlay.
+- **Extensions and sources** — Add external source extensions and extension stores; supports local content and third-party sources.
+- **Built-in tracking** — AniList, MyAnimeList, Kitsu, and additional optional trackers.
+- **Offline reading** — Download chapters with queue management and offline access.
+- **Backup and restore** — Safely back up your library, reading history, settings, and related data.
+- **Themes and localization** — Light, dark, AMOLED, and multiple accent themes, with support for many languages.
+- **Modern Android UI** — Inset-aware layouts, edge-to-edge screens, responsive navigation, and smooth loading states.
 
 ## Build from Source
 
-Requirements:
+### Requirements
 
 - JDK 25
-- Android SDK with platform 37.2 and build-tools 37.0.0
-- Android NDK 30.0.16248370 and CMake 4.1.2
+- Android SDK with platform `37.2` and build-tools `37.0.0`
+- Android NDK `30.0.16248370` and CMake `4.1.2`
 - A device or emulator running Android 8.0 (API 26) or newer
 - Git submodules initialized recursively
+
+### Build
 
 ```bash
 git submodule update --init --recursive
@@ -63,17 +83,43 @@ The GitHub Actions release workflow can use these repository secrets:
 
 If `RELEASE_KEYSTORE_BASE64` is not configured, CI creates a temporary signing key so the release build can still complete. APKs signed with that temporary key cannot update a build signed with a different key, so configure the secrets before publishing regular updates.
 
+## Contributing
+
+[Code of Conduct](./CODE_OF_CONDUCT.md) · [Contributing Guide](./CONTRIBUTING.md)
+
+Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change. Before reporting a bug, check the [existing issues](https://github.com/Itzarataka/Flowborn-/issues) and the [changelog](./CHANGELOG.md).
+
+## Credits
+
+Flowborn is built on the work of the open-source Android reader community. Portions of its codebase and architecture derive from the Mihon/Tachiyomi projects and related open-source work. KAD and Flare are included as submodules, and other third-party libraries, icons, and translations remain the property of their respective authors.
+
+Third-party components and licenses are listed in the app's open-source licenses screen and in `app/config/libraries`.
+
+## Terms of Use
+
+By downloading, installing, or using Flowborn, you agree to:
+
+- Use the application in compliance with all applicable laws and regulations.
+- Use Flowborn only with content you are legally entitled to access.
+- Not use Flowborn to infringe copyright, trademarks, privacy, or other rights.
+- Take full responsibility for any source, extension, or content you install, configure, or access.
+- Understand that the developer does not control and is not responsible for third-party sources, extensions, content, or user actions.
+
 ## Copyright and Legal Notice
 
-**Copyright © 2026 Itzarataka. All rights not expressly granted under the Apache License 2.0 are reserved.**
+**Flowborn original work:** Copyright © 2026 Itzarataka. All rights not expressly granted under the Apache License 2.0 are reserved.
 
 Flowborn's original source code, interface designs, documentation, branding, and original artwork are the work of Itzarataka and are protected by applicable copyright and intellectual-property laws. No rights are waived or transferred except as expressly granted by the Apache License 2.0. You may not use the Flowborn name, logo, or branding in a way that implies endorsement, sponsorship, or affiliation without prior written permission.
 
-Flowborn is distributed under the Apache License 2.0. See [LICENSE](LICENSE) for the complete license terms. Third-party components, libraries, icons, translations, and other materials remain the property of their respective owners and are governed by their own licenses, listed in the app's open source licenses screen and in `app/config/libraries`. Nothing in this notice claims ownership of, or restricts the rights granted in, third-party materials.
+**Upstream and third-party work:** Copyright and other rights in Mihon/Tachiyomi-derived code and all third-party components, libraries, icons, translations, and other materials remain with their respective owners. Nothing in this notice claims ownership of, or restricts the rights granted in, third-party materials.
+
+Flowborn is distributed under the Apache License 2.0. See [LICENSE](LICENSE) for the complete license terms. Third-party components and licenses are listed in the app's open-source licenses screen and in `app/config/libraries`.
+
+### Independence and No Content Hosting
 
 Flowborn is an independent project and is not affiliated with, endorsed by, sponsored by, authorized by, or acting on behalf of any Japanese publisher, anime studio, licensor, manga, manhua, manhwa, or light-novel rights holder, or streaming service, including Crunchyroll. It is also not affiliated with AniList, MyAnimeList, or Kitsu. All titles, characters, artwork, trademarks, service marks, and other intellectual property referenced by third-party sources or extensions belong to their respective owners. References to any title, brand, or service are for identification only and do not imply endorsement, partnership, or authorization.
 
-Flowborn does not host, bundle, upload, stream, catalog, or distribute copyrighted manga, anime, manhua, manhwa, or light-novel content, and it does not provide, encourage, or promote DRM circumvention. Flowborn is a general-purpose library and reader client with substantial lawful uses, including organizing user-owned or lawfully accessed material. Source extensions and content are supplied by third parties or configured by users. The author does not operate a content service and does not control what third-party sources or users access. Flowborn is not designed, marketed, or intended to encourage copyright infringement. Users must use Flowborn only with content they are legally entitled to access and must not use it to infringe copyright or violate any law or third-party terms.
+Flowborn does not host, bundle, upload, stream, catalog, or distribute copyrighted manga, anime, manhua, manhwa, or light-novel content, and it does not provide, encourage, or promote DRM circumvention. Flowborn is a general-purpose library and reader client with substantial lawful uses, including organizing user-owned or lawfully accessed material. Source extensions and content are supplied by third parties or configured by users. The author does not operate a content service and does not control what third-party sources or users access. Flowborn is not designed, marketed, or intended to encourage copyright infringement.
 
 ### User Responsibility and Indemnity
 
