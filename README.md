@@ -63,6 +63,20 @@ The GitHub Actions release workflow can use these repository secrets:
 
 If `RELEASE_KEYSTORE_BASE64` is not configured, CI creates a temporary signing key so the release build can still complete. APKs signed with that temporary key cannot update a build signed with a different key, so configure the secrets before publishing regular updates.
 
-## License
+## Copyright and Legal Notice
 
-Flowborn is distributed under the Apache License 2.0. See [LICENSE](LICENSE) for details. Third-party components and licenses are listed in the app's open source licenses screen and in `app/config/libraries`.
+**Copyright © 2026 Itzarataka. All rights not expressly granted under the Apache License 2.0 are reserved.**
+
+Flowborn's original source code, interface designs, documentation, branding, and original artwork are the work of Itzarataka and are protected by applicable copyright and intellectual-property laws. No rights are waived or transferred except as expressly granted by the Apache License 2.0. You may not use the Flowborn name, logo, or branding in a way that implies endorsement, sponsorship, or affiliation without prior written permission.
+
+Flowborn is distributed under the Apache License 2.0. See [LICENSE](LICENSE) for the complete license terms. Third-party components, libraries, icons, translations, and other materials remain the property of their respective owners and are governed by their own licenses, listed in the app's open source licenses screen and in `app/config/libraries`. Nothing in this notice claims ownership of, or restricts the rights granted in, third-party materials.
+
+Flowborn is an independent project and is not affiliated with, endorsed by, or sponsored by AniList, MyAnimeList, Kitsu, any manga, manhua, manhwa, or light-novel publisher, or any content source. The app does not host or distribute copyrighted manga, manhua, manhwa, or light-novel content. It provides a client interface for sources and extensions configured by the user. Users are solely responsible for how they use the app and for complying with applicable laws, source terms, and copyright requirements.
+
+### Disclaimer and Limitation of Liability
+
+To the maximum extent permitted by applicable law, Flowborn and its author provide the app, source code, builds, and documentation **"AS IS"** and **"AS AVAILABLE"**, without warranties of any kind, whether express, implied, or statutory, including warranties of merchantability, fitness for a particular purpose, title, non-infringement, accuracy, availability, or uninterrupted or error-free operation.
+
+To the maximum extent permitted by law, the author shall not be liable for any direct, indirect, incidental, special, consequential, exemplary, or punitive damages; loss of data, profits, or goodwill; or claims, suits, or proceedings arising from your use, modification, distribution, or inability to use Flowborn, even if advised of the possibility of such damages. Nothing in this notice limits rights or remedies that cannot legally be limited or excluded.
+
+If you believe any material associated with this project infringes your rights, contact the project owner privately through the contact method on the GitHub profile rather than posting personal or sensitive information in a public issue.
