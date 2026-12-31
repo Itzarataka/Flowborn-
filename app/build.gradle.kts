@@ -32,8 +32,8 @@ android {
     defaultConfig {
         applicationId = "com.aistudio.flowborn.k9xmq"
 
-        versionCode = 17
-        versionName = "1.3.0-beta-4"
+        versionCode = 18
+        versionName = "1.3.0-beta-5"
 
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
         buildConfigField(

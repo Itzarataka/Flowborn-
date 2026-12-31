@@ -68,6 +68,7 @@ import eu.kanade.presentation.manga.components.PinchZoomOverlayHost
 import eu.kanade.presentation.more.AppMigratingScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoreDeepLinkEvent
 import eu.kanade.presentation.more.settings.screen.openSettings
+import eu.kanade.tachiyomi.data.discord.DiscordAuthManager
 import eu.kanade.tachiyomi.data.discord.DiscordPresenceManager
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -87,6 +88,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
@@ -142,6 +145,8 @@ class MainActivity : BaseActivity() {
 
     @Inject private lateinit var preferences: BasePreferences
 
+    @Inject private lateinit var discordAuthManager: DiscordAuthManager
+
     @Inject private lateinit var downloadCache: DownloadCache
 
     @Inject private lateinit var chapterCache: ChapterCache
@@ -189,13 +194,22 @@ class MainActivity : BaseActivity() {
         }
 
         lifecycleScope.launch {
+            discordAuthManager.refreshSessionIfNeeded()
+        }
+
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                preferences.discordRichPresence.changes().collect { enabled ->
-                    if (enabled) {
-                        DiscordPresenceManager.showBrowsing()
+                combine(
+                    preferences.discordRichPresence.changes(),
+                    discordAuthManager.account,
+                ) { enabled, account -> enabled && account != null }
+                    .distinctUntilChanged()
+                    .collect { active ->
+                        if (active) {
+                            DiscordPresenceManager.showBrowsing()
+                        }
+                        DiscordPresenceManager.setEnabled(this@MainActivity, active)
                     }
-                    DiscordPresenceManager.setEnabled(this@MainActivity, enabled)
-                }
             }
         }
 
@@ -369,7 +383,7 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (preferences.discordRichPresence.get()) {
+        if (preferences.discordRichPresence.get() && discordAuthManager.isConnected) {
             DiscordPresenceManager.showBrowsing()
         }
     }

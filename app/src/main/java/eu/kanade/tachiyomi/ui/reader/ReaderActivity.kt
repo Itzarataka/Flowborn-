@@ -86,6 +86,7 @@ import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.discord.DiscordAuthManager
 import eu.kanade.tachiyomi.data.discord.DiscordPresenceManager
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -158,6 +159,8 @@ class ReaderActivity : BaseActivity() {
 
     @Inject private lateinit var preferences: BasePreferences
 
+    @Inject private lateinit var discordAuthManager: DiscordAuthManager
+
     val viewModel by viewModels<ReaderViewModel> { graph.viewModelFactory }
     val settingsViewModel by viewModels<ReaderSettingsViewModel> {
         viewModelFactory { initializer { ReaderSettingsViewModel(viewModel, readerPreferences, preferences) } }
@@ -212,9 +215,14 @@ class ReaderActivity : BaseActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                preferences.discordRichPresence.changes().collect { enabled ->
-                    DiscordPresenceManager.setEnabled(this@ReaderActivity, enabled)
-                }
+                combine(
+                    preferences.discordRichPresence.changes(),
+                    discordAuthManager.account,
+                ) { enabled, account -> enabled && account != null }
+                    .distinctUntilChanged()
+                    .collect { active ->
+                        DiscordPresenceManager.setEnabled(this@ReaderActivity, active)
+                    }
             }
         }
 

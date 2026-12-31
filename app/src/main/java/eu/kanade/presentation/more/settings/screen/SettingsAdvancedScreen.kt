@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState as collectFlowAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import androidx.core.net.toUri
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.adblock.AdBlockPreferences
+import eu.kanade.tachiyomi.data.discord.DiscordAuthManager
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.network.PREF_DOH_360
 import eu.kanade.tachiyomi.network.PREF_DOH_ADGUARD
@@ -38,6 +40,7 @@ import eu.kanade.tachiyomi.network.PREF_DOH_SHECAN
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import eu.kanade.tachiyomi.util.system.isShizukuInstalled
+import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.powerManager
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
@@ -78,6 +81,7 @@ data object SettingsAdvancedScreen : SearchableSettings {
         val networkPreferences = remember { graph.networkPreferences }
         val adBlockPreferences = remember { graph.adBlockPreferences }
         val libraryPreferences = remember { graph.libraryPreferences }
+        val discordAuthManager = remember { graph.discordAuthManager }
         val crashLogUtil = remember { graph.crashLogUtil }
 
         return listOf(
@@ -127,7 +131,10 @@ data object SettingsAdvancedScreen : SearchableSettings {
             ),
             getBackgroundActivityGroup(),
             getDataGroup(),
-            getDiscordGroup(basePreferences = basePreferences),
+            getDiscordGroup(
+                basePreferences = basePreferences,
+                discordAuthManager = discordAuthManager,
+            ),
             getNetworkGroup(networkPreferences = networkPreferences),
             getAdBlockingGroup(adBlockPreferences = adBlockPreferences),
             getLibraryGroup(libraryPreferences = libraryPreferences),
@@ -137,14 +144,71 @@ data object SettingsAdvancedScreen : SearchableSettings {
     }
 
     @Composable
-    private fun getDiscordGroup(basePreferences: BasePreferences): Preference.PreferenceGroup {
+    private fun getDiscordGroup(
+        basePreferences: BasePreferences,
+        discordAuthManager: DiscordAuthManager,
+    ): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val account by discordAuthManager.account.collectFlowAsState()
+        var showDisconnectDialog by remember { mutableStateOf(false) }
+
+        if (showDisconnectDialog) {
+            AlertDialog(
+                onDismissRequest = { showDisconnectDialog = false },
+                title = { Text(stringResource(MR.strings.pref_discord_account_disconnect_title)) },
+                text = { Text(stringResource(MR.strings.pref_discord_account_disconnect_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDisconnectDialog = false
+                            discordAuthManager.disconnect()
+                            context.toast(MR.strings.discord_disconnected)
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.pref_discord_account_disconnect_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDisconnectDialog = false }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+
+        val connectedAccount = account
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_discord),
             preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.pref_discord_account),
+                    subtitle = if (connectedAccount == null) {
+                        stringResource(MR.strings.pref_discord_account_not_connected)
+                    } else {
+                        stringResource(MR.strings.pref_discord_account_connected, connectedAccount.label)
+                    },
+                    onClick = {
+                        if (connectedAccount == null) {
+                            val url = discordAuthManager.buildAuthorizationUrl()
+                            if (url == null) {
+                                context.toast(MR.strings.discord_login_unavailable)
+                            } else {
+                                context.openInBrowser(url, forceDefaultBrowser = true)
+                            }
+                        } else {
+                            showDisconnectDialog = true
+                        }
+                    },
+                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = basePreferences.discordRichPresence,
                     title = stringResource(MR.strings.pref_discord_rich_presence),
-                    subtitle = stringResource(MR.strings.pref_discord_rich_presence_summary),
+                    subtitle = if (connectedAccount == null) {
+                        stringResource(MR.strings.pref_discord_rich_presence_summary_disconnected)
+                    } else {
+                        stringResource(MR.strings.pref_discord_rich_presence_summary)
+                    },
+                    enabled = connectedAccount != null,
                 ),
             ),
         )

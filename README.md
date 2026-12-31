@@ -32,7 +32,7 @@ Release assets are named `Flowborn-release.apk` and are optimized release builds
 - **AniList-powered Discover** — Trending spotlight, seasonal picks, popular and top-rated titles, genre filters, search, and detailed title pages with stats, synopsis, relations, recommendations, and quick source lookup.
 - **Library management** — Organize titles with categories, custom covers, filtering, search, and manual tracker sync.
 - **Configurable reader** — Multiple reading layouts, directions, page transitions, reader controls, and a movable bottom control overlay.
-- **Discord Rich Presence** — Show the Flowborn logo and what you are reading, including the title and chapter, on your Discord profile.
+- **Discord Rich Presence** — Connect your Discord account in Settings to show the Flowborn logo and what you are reading, including the title and chapter, on your Discord profile.
 - **Extensions and sources** — Add external source extensions and extension stores; supports local content and third-party sources.
 - **Built-in tracking** — AniList, MyAnimeList, Kitsu, and additional optional trackers.
 - **Offline reading** — Download chapters with queue management and offline access.

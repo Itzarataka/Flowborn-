@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-5 - 2026-12-31
+
+Added an in-app Discord account connection under Settings → Advanced. Sign in through Discord's official OAuth2 authorization page in your default browser, with PKCE protection and tokens stored using Android Keystore encryption. Discord Rich Presence now requires a connected account and turns off when you disconnect.
+
 ## v1.3.0-beta-4 - 2026-12-31
 
 Restored and upgraded Discord Rich Presence: shows the Flowborn logo, uses Watching with Reading details instead of Playing, and publishes the current manga, manhwa, manhua, or light novel title and chapter live to Discord. Added a Discord Rich Presence toggle in Advanced settings, deduplicated presence updates, and removed unused Discord voice and OAuth components and permissions.
