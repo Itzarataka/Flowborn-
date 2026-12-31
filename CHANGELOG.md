@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-6 - 2026-12-31
+
+Reduced release download size by splitting APKs by CPU architecture and compressing native libraries. The main `Flowborn-release.apk` now targets arm64-v8a devices, with separate armeabi-v7a and universal fallback APKs available for older or unusual devices.
+
 ## v1.3.0-beta-5 - 2026-12-31
 
 Added an in-app Discord account connection under Settings → Advanced. Sign in through Discord's official OAuth2 authorization page in your default browser, with PKCE protection and tokens stored using Android Keystore encryption. Discord Rich Presence now requires a connected account and turns off when you disconnect.
