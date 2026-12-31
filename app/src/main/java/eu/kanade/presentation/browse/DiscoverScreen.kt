@@ -1,5 +1,6 @@
 package eu.kanade.presentation.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -15,10 +16,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,6 +52,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -110,6 +117,14 @@ fun DiscoverScreen(
     val focusManager = LocalFocusManager.current
     val gridState = rememberLazyGridState()
 
+    BackHandler(enabled = state.isFilterActive) {
+        onClearFilters()
+    }
+
+    LaunchedEffect(state.searchQuery, state.selectedGenre, state.sort) {
+        gridState.scrollToItem(0)
+    }
+
     val shouldLoadMore by remember(state.searchResults.size, state.hasNextPage, state.isLoadingMore, state.isSearching) {
         derivedStateOf {
             if (!state.hasNextPage || state.isLoadingMore || state.isSearching) return@derivedStateOf false
@@ -120,7 +135,7 @@ fun DiscoverScreen(
         }
     }
 
-    LaunchedEffect(shouldLoadMore) {
+    LaunchedEffect(shouldLoadMore, state.currentPage) {
         if (shouldLoadMore) onLoadMore()
     }
 
@@ -379,11 +394,24 @@ private fun QuickToolChip(
                 if (badgeCount > 0) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
                             .align(Alignment.TopEnd)
+                            .offset(x = 8.dp, y = (-8).dp)
+                            .defaultMinSize(minWidth = 15.dp, minHeight = 15.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.error),
-                    )
+                            .background(MaterialTheme.colorScheme.error)
+                            .padding(horizontal = 3.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onError,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.width(6.dp))
@@ -410,6 +438,7 @@ private fun DiscoverFeedContent(
     onOpenExtensions: () -> Unit,
     onOpenMigrate: () -> Unit,
 ) {
+    val bottomContentPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
     when {
         state.isLoadingFeed && state.feed == null -> {
             DiscoverLoadingSkeleton(
@@ -440,7 +469,7 @@ private fun DiscoverFeedContent(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = bottomContentPadding),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 item(key = "quick_tools") {
@@ -469,13 +498,15 @@ private fun DiscoverFeedContent(
                     )
                 }
 
-                if (feed.trending.isNotEmpty()) {
+                val moreTrending = feed.trending.drop(spotlight.size)
+                if (moreTrending.isNotEmpty()) {
                     item(key = "trending") {
                         MediaCarouselSection(
                             title = "Trending Now",
-                            subtitle = "Most talked about right now",
-                            items = feed.trending,
+                            subtitle = "More trending picks from AniList",
+                            items = moreTrending,
                             showRank = true,
+                            rankOffset = spotlight.size,
                             onClickMedia = onClickMedia,
                         )
                     }
@@ -822,6 +853,7 @@ private fun MediaCarouselSection(
     subtitle: String,
     items: List<AniListMedia>,
     showRank: Boolean = false,
+    rankOffset: Int = 0,
     onClickMedia: (AniListMedia) -> Unit,
 ) {
     Column(
@@ -852,7 +884,7 @@ private fun MediaCarouselSection(
             ) { index, media ->
                 DiscoverPosterCard(
                     media = media,
-                    rank = if (showRank) index + 1 else null,
+                    rank = if (showRank) index + 1 + rankOffset else null,
                     modifier = Modifier.width(132.dp),
                     onClick = { onClickMedia(media) },
                 )
@@ -975,6 +1007,7 @@ private fun SearchResultsContent(
     onClearFilters: () -> Unit,
     onOpenGlobalSearch: () -> Unit,
 ) {
+    val bottomContentPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
     when {
         state.isSearching && state.searchResults.isEmpty() -> {
             Box(
@@ -1025,35 +1058,50 @@ private fun SearchResultsContent(
             }
         }
         else -> {
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Adaptive(minSize = 108.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(
-                    items = state.searchResults,
-                    key = { it.id },
-                ) { media ->
-                    DiscoverPosterCard(
-                        media = media,
-                        onClick = { onClickMedia(media) },
-                    )
-                }
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(minSize = 108.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = bottomContentPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(
+                        items = state.searchResults,
+                        key = { it.id },
+                    ) { media ->
+                        DiscoverPosterCard(
+                            media = media,
+                            onClick = { onClickMedia(media) },
+                        )
+                    }
 
-                if (state.isLoadingMore) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                    if (state.isLoadingMore) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            }
                         }
                     }
+                }
+
+                if (state.isSearching && !state.isRefreshing) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter),
+                    )
                 }
             }
         }
@@ -1081,7 +1129,10 @@ private fun DiscoverLoadingSkeleton(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(
+            top = 4.dp,
+            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
         userScrollEnabled = false,
     ) {

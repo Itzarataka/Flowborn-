@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-3 - 2026-12-31
+
+Polished Discover and AniList details with cleaner synopses, inclusive seasonal dates, search/filter loading feedback, back handling, improved scroll and pagination behavior, deduplicated Spotlight, inset-aware layouts, and partial-data resilience. Fixed the in-app Flowborn logo and notification icons.
+
 ## v1.3.0-beta-2 - 2026-12-30
 
 Replaced the Browse tab with a new Discover screen powered by AniList. Trending spotlight, seasonal picks, popular, top rated, genre filters, and search. Tapping a title opens a new details page with stats, synopsis, relations, recommendations, and a quick Find Sources button. Sources, Extensions, and Migrate are right at the top of Discover.

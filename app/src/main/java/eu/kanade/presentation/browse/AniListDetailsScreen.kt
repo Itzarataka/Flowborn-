@@ -12,18 +12,22 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -37,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,10 +102,10 @@ fun AniListDetailsScreen(
             indicatorPadding = PaddingValues(top = 64.dp),
         ) {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-                contentPadding = PaddingValues(bottom = 32.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp,
+                ),
             ) {
                 item(key = "hero") {
                     DetailsHeroHeader(
@@ -180,7 +185,10 @@ fun AniListDetailsScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                items(details.rankings) { ranking ->
+                                itemsIndexed(
+                                    items = details.rankings,
+                                    key = { index, ranking -> "ranking_${ranking.rank}_${ranking.label}_$index" },
+                                ) { _, ranking ->
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = if (ranking.isAllTime) {
@@ -338,7 +346,10 @@ fun AniListDetailsScreen(
                                     contentPadding = PaddingValues(horizontal = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    items(details.staff) { person ->
+                                    itemsIndexed(
+                                        items = details.staff,
+                                        key = { index, person -> "${person.name}:${person.role}:$index" },
+                                    ) { _, person ->
                                         Surface(
                                             shape = RoundedCornerShape(12.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -542,11 +553,12 @@ private fun DetailsHeroHeader(
     onShare: () -> Unit,
 ) {
     val backgroundColor = MaterialTheme.colorScheme.background
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp),
+                .height(250.dp + statusBarTop),
         ) {
             if (bannerUrl.isNotBlank()) {
                 AsyncImage(
@@ -626,7 +638,7 @@ private fun DetailsHeroHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 132.dp, start = 16.dp, end = 16.dp),
+                .padding(top = 132.dp + statusBarTop, start = 16.dp, end = 16.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -861,6 +873,7 @@ private fun ExpandableSynopsis(
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var hasOverflow by remember(text) { mutableStateOf(false) }
     Column(
         modifier = modifier
             .animateContentSize()
@@ -879,8 +892,11 @@ private fun ExpandableSynopsis(
             maxLines = if (expanded) Int.MAX_VALUE else 5,
             overflow = TextOverflow.Ellipsis,
             lineHeight = 21.sp,
+            onTextLayout = { result ->
+                if (!expanded) hasOverflow = result.hasVisualOverflow
+            },
         )
-        if (text.length > 220) {
+        if (hasOverflow) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),

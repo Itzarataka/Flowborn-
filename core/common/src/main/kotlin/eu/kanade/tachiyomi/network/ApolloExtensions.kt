@@ -27,6 +27,7 @@ import tachiyomi.core.common.util.system.logcat
 fun <D : Operation.Data, R> ApolloResponse<D>.dataOrElse(
     errorLog: String,
     default: () -> R,
+    allowPartialData: Boolean = false,
     onException: ((ApolloHttpException) -> Unit)? = null,
     transform: (D) -> R,
 ): R {
@@ -46,11 +47,15 @@ fun <D : Operation.Data, R> ApolloResponse<D>.dataOrElse(
         if (e is ApolloNetworkException && e.cause != null) {
             throw e.cause!!
         }
-    } else if (!errors.isNullOrEmpty()) {
-        val errorMessages = errors!!.joinToString(separator = "\n  ", prefix = "\n  ") { it.message }
-        logcat(LogPriority.ERROR) { "$errorLog: $errorMessages" }
-    } else if (data != null) {
-        return transform(data!!)
+    } else {
+        if (!errors.isNullOrEmpty()) {
+            val errorMessages = errors!!.joinToString(separator = "\n  ", prefix = "\n  ") { it.message }
+            logcat(LogPriority.ERROR) { "$errorLog: $errorMessages" }
+            if (!allowPartialData) return default()
+        }
+        if (data != null) {
+            return transform(data!!)
+        }
     }
     return default()
 }

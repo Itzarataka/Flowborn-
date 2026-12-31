@@ -14,8 +14,12 @@ import eu.kanade.tachiyomi.util.lang.htmlDecode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.number
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import mihon.graphql.anilist.AniListDiscoverDetailsQuery
 import mihon.graphql.anilist.AniListDiscoverFeedQuery
@@ -57,7 +61,11 @@ class AniListDiscoverRepository(
 
     private val cacheMutex = Mutex()
     private var cachedFeed: AniListDiscoverFeed? = null
-    private val detailsCache = LinkedHashMap<Int, AniListMediaDetails>()
+    private val detailsCache = object : LinkedHashMap<Int, AniListMediaDetails>(MAX_DETAILS_CACHE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, AniListMediaDetails>?): Boolean {
+            return size > MAX_DETAILS_CACHE
+        }
+    }
 
     suspend fun getDiscoverFeed(forceRefresh: Boolean = false): AniListDiscoverFeed {
         if (!forceRefresh) {
@@ -69,20 +77,25 @@ class AniListDiscoverRepository(
         val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
         val year = now.year
         val month = now.month.number
-        val (seasonName, seasonStart, seasonEnd) = when (month) {
-            in 1..3 -> Triple("Winter $year", year * 10000 + 101, year * 10000 + 331)
-            in 4..6 -> Triple("Spring $year", year * 10000 + 401, year * 10000 + 630)
-            in 7..9 -> Triple("Summer $year", year * 10000 + 701, year * 10000 + 930)
-            else -> Triple("Fall $year", year * 10000 + 1001, year * 10000 + 1231)
+        val seasonStartMonth = ((month - 1) / 3) * 3 + 1
+        val seasonStartDate = LocalDate(year, seasonStartMonth, 1)
+        val seasonName = when (seasonStartMonth) {
+            1 -> "Winter $year"
+            4 -> "Spring $year"
+            7 -> "Summer $year"
+            else -> "Fall $year"
         }
-        val yearStart = year * 10000 + 101
+        // AniList's startDate_greater/lesser bounds are strict, so widen them by one day on each end.
+        val seasonStartBound = seasonStartDate.minus(1, DateTimeUnit.DAY).toFuzzyDateInt()
+        val seasonEndBound = seasonStartDate.plus(3, DateTimeUnit.MONTH).toFuzzyDateInt()
+        val yearStartBound = LocalDate(year, 1, 1).minus(1, DateTimeUnit.DAY).toFuzzyDateInt()
 
         val response = graphQlClient
             .query(
                 AniListDiscoverFeedQuery(
-                    seasonStart = seasonStart,
-                    seasonEnd = seasonEnd,
-                    yearStart = yearStart,
+                    seasonStart = seasonStartBound,
+                    seasonEnd = seasonEndBound,
+                    yearStart = yearStartBound,
                 ),
             )
             .execute()
@@ -90,6 +103,7 @@ class AniListDiscoverRepository(
         val feed = response.dataOrElse(
             errorLog = "AniList Discover: Failed to fetch feed",
             default = { null },
+            allowPartialData = true,
         ) { data ->
             val trending = data.trending?.media.orEmpty()
                 .mapNotNull { it?.discoverMediaFragment?.toAniListMedia() }
@@ -192,10 +206,6 @@ class AniListDiscoverRepository(
         } ?: throw IllegalStateException("Could not load title details from AniList")
 
         cacheMutex.withLock {
-            if (detailsCache.size >= MAX_DETAILS_CACHE) {
-                val eldest = detailsCache.keys.firstOrNull()
-                if (eldest != null) detailsCache.remove(eldest)
-            }
             detailsCache[mediaId] = details
         }
         return details
@@ -346,11 +356,15 @@ class AniListDiscoverRepository(
 
     private fun String.cleanDescription(): String {
         return this
-            .replace(Regex("(?i)<br\\s*/?>"), "\n")
             .htmlDecode()
-            .replace(Regex("\n{3,}"), "\n\n")
+            .replace("\r\n", "\n")
+            .replace('\r', '\n')
+            .replace(Regex("[ \\t]+\\n"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
     }
+
+    private fun LocalDate.toFuzzyDateInt(): Int = year * 10000 + month.number * 100 + day
 
     private fun formatLabel(format: MediaFormat?, countryOfOrigin: String?): String = when (format) {
         MediaFormat.ONE_SHOT -> "One-shot"

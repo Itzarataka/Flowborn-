@@ -51,7 +51,7 @@ class DiscoverViewModel(
     fun refresh() {
         val current = _state.value
         if (current.isFilterActive) {
-            executeSearch(page = 1, append = false)
+            executeSearch(page = 1, append = false, isRefresh = true)
         } else {
             loadFeed(forceRefresh = true)
         }
@@ -81,6 +81,7 @@ class DiscoverViewModel(
                     searchResults = emptyList(),
                     searchError = null,
                     isSearching = false,
+                    isRefreshing = false,
                     isLoadingMore = false,
                     currentPage = 1,
                     hasNextPage = false,
@@ -118,6 +119,7 @@ class DiscoverViewModel(
                     searchResults = emptyList(),
                     searchError = null,
                     isSearching = false,
+                    isRefreshing = false,
                     isLoadingMore = false,
                     currentPage = 1,
                     hasNextPage = false,
@@ -153,6 +155,7 @@ class DiscoverViewModel(
                 searchResults = emptyList(),
                 searchError = null,
                 isSearching = false,
+                isRefreshing = false,
                 isLoadingMore = false,
                 currentPage = 1,
                 hasNextPage = false,
@@ -204,7 +207,7 @@ class DiscoverViewModel(
         }
     }
 
-    private fun executeSearch(page: Int, append: Boolean) {
+    private fun executeSearch(page: Int, append: Boolean, isRefresh: Boolean = false) {
         searchJob?.cancel()
         val snapshot = _state.value
         searchJob = viewModelScope.launch {
@@ -212,7 +215,7 @@ class DiscoverViewModel(
                 it.copy(
                     isSearching = !append,
                     isLoadingMore = append,
-                    isRefreshing = false,
+                    isRefreshing = isRefresh,
                     searchError = if (!append) null else it.searchError,
                 )
             }
@@ -234,6 +237,7 @@ class DiscoverViewModel(
                         currentPage = result.currentPage,
                         hasNextPage = result.hasNextPage,
                         isSearching = false,
+                        isRefreshing = false,
                         isLoadingMore = false,
                         searchError = null,
                     )
@@ -244,6 +248,7 @@ class DiscoverViewModel(
                 _state.update {
                     it.copy(
                         isSearching = false,
+                        isRefreshing = false,
                         isLoadingMore = false,
                         searchError = e.message?.takeIf { msg -> msg.isNotBlank() }
                             ?: "Search failed. Please try again.",
