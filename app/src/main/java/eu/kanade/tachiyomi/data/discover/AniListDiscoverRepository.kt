@@ -60,17 +60,26 @@ class AniListDiscoverRepository(
     }
 
     private val cacheMutex = Mutex()
-    private var cachedFeed: AniListDiscoverFeed? = null
-    private val detailsCache = object : LinkedHashMap<Int, AniListMediaDetails>(MAX_DETAILS_CACHE, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, AniListMediaDetails>?): Boolean {
+    private val cachedFeeds = mutableMapOf<DiscoverMediaType, AniListDiscoverFeed>()
+    private val detailsCache = object : LinkedHashMap<Pair<DiscoverMediaType, Int>, AniListMediaDetails>(
+        MAX_DETAILS_CACHE,
+        0.75f,
+        true,
+    ) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<Pair<DiscoverMediaType, Int>, AniListMediaDetails>?,
+        ): Boolean {
             return size > MAX_DETAILS_CACHE
         }
     }
 
-    suspend fun getDiscoverFeed(forceRefresh: Boolean = false): AniListDiscoverFeed {
+    suspend fun getDiscoverFeed(
+        mediaType: DiscoverMediaType = DiscoverMediaType.MANGA,
+        forceRefresh: Boolean = false,
+    ): AniListDiscoverFeed {
         if (!forceRefresh) {
             cacheMutex.withLock {
-                cachedFeed?.let { return it }
+                cachedFeeds[mediaType]?.let { return it }
             }
         }
 
@@ -96,6 +105,7 @@ class AniListDiscoverRepository(
                     seasonStart = seasonStartBound,
                     seasonEnd = seasonEndBound,
                     yearStart = yearStartBound,
+                    mediaType = mediaType.toGraphQlMediaType(),
                 ),
             )
             .execute()
@@ -106,15 +116,15 @@ class AniListDiscoverRepository(
             allowPartialData = true,
         ) { data ->
             val trending = data.trending?.media.orEmpty()
-                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia() }
+                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia(mediaType) }
             val seasonalRaw = data.seasonal?.media.orEmpty()
-                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia() }
+                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia(mediaType) }
             val recentYear = data.recentYear?.media.orEmpty()
-                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia() }
+                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia(mediaType) }
             val popular = data.popular?.media.orEmpty()
-                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia() }
+                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia(mediaType) }
             val topRated = data.topRated?.media.orEmpty()
-                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia() }
+                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia(mediaType) }
 
             val useSeasonal = seasonalRaw.size >= 6
             AniListDiscoverFeed(
@@ -131,7 +141,7 @@ class AniListDiscoverRepository(
         }
 
         cacheMutex.withLock {
-            cachedFeed = feed
+            cachedFeeds[mediaType] = feed
         }
         return feed
     }
@@ -142,6 +152,7 @@ class AniListDiscoverRepository(
         sort: AniListSortOption,
         page: Int = 1,
         perPage: Int = 24,
+        mediaType: DiscoverMediaType = DiscoverMediaType.MANGA,
     ): AniListSearchPage {
         val trimmedQuery = query?.trim()?.takeIf { it.isNotEmpty() }
         val trimmedGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
@@ -165,6 +176,7 @@ class AniListDiscoverRepository(
                     search = Optional.presentIfNotNull(trimmedQuery),
                     genre = Optional.presentIfNotNull(trimmedGenre),
                     sort = Optional.present(sortArgs),
+                    mediaType = mediaType.toGraphQlMediaType(),
                 ),
             )
             .execute()
@@ -175,7 +187,7 @@ class AniListDiscoverRepository(
         ) { data ->
             val pageNode = data.Page
             val items = pageNode?.media.orEmpty()
-                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia() }
+                .mapNotNull { it?.discoverMediaFragment?.toAniListMedia(mediaType) }
             AniListSearchPage(
                 items = items,
                 currentPage = pageNode?.pageInfo?.currentPage ?: page,
@@ -186,32 +198,39 @@ class AniListDiscoverRepository(
 
     suspend fun getMediaDetails(
         mediaId: Int,
+        mediaType: DiscoverMediaType = DiscoverMediaType.MANGA,
         forceRefresh: Boolean = false,
     ): AniListMediaDetails {
+        val cacheKey = mediaType to mediaId
         if (!forceRefresh) {
             cacheMutex.withLock {
-                detailsCache[mediaId]?.let { return it }
+                detailsCache[cacheKey]?.let { return it }
             }
         }
 
         val response = graphQlClient
-            .query(AniListDiscoverDetailsQuery(mediaId = mediaId))
+            .query(
+                AniListDiscoverDetailsQuery(
+                    mediaId = mediaId,
+                    mediaType = mediaType.toGraphQlMediaType(),
+                ),
+            )
             .execute()
 
         val details = response.dataOrElse(
             errorLog = "AniList Discover: Failed to load details for $mediaId",
             default = { null },
         ) { data ->
-            data.Media?.toAniListMediaDetails()
+            data.Media?.toAniListMediaDetails(mediaType)
         } ?: throw IllegalStateException("Could not load title details from AniList")
 
         cacheMutex.withLock {
-            detailsCache[mediaId] = details
+            detailsCache[cacheKey] = details
         }
         return details
     }
 
-    private fun DiscoverMediaFragment.toAniListMedia(): AniListMedia {
+    private fun DiscoverMediaFragment.toAniListMedia(mediaType: DiscoverMediaType): AniListMedia {
         return AniListMedia(
             id = id,
             title = title?.userPreferred?.takeIf { it.isNotBlank() }
@@ -225,11 +244,14 @@ class AniListDiscoverRepository(
                 ?: coverImage?.large.orEmpty(),
             bannerUrl = bannerImage?.takeIf { it.isNotBlank() },
             accentColorHex = coverImage?.color?.takeIf { it.isNotBlank() },
+            mediaType = mediaType,
             formatLabel = formatLabel(format, countryOfOrigin),
             statusLabel = statusLabel(status),
             statusKey = status?.rawValue ?: "UNKNOWN",
             chapters = chapters?.takeIf { it > 0 },
             volumes = volumes?.takeIf { it > 0 },
+            episodes = episodes?.takeIf { it > 0 },
+            duration = duration?.takeIf { it > 0 },
             averageScore = averageScore?.takeIf { it > 0 },
             popularity = popularity?.takeIf { it > 0 },
             genres = genres.orEmpty().filterNotNull().filter { it.isNotBlank() },
@@ -238,7 +260,9 @@ class AniListDiscoverRepository(
         )
     }
 
-    private fun AniListDiscoverDetailsQuery.Media.toAniListMediaDetails(): AniListMediaDetails {
+    private fun AniListDiscoverDetailsQuery.Media.toAniListMediaDetails(
+        mediaType: DiscoverMediaType,
+    ): AniListMediaDetails {
         val cleanRanks = rankings.orEmpty()
             .filterNotNull()
             .sortedWith(compareByDescending<AniListDiscoverDetailsQuery.Ranking> { it.allTime == true }.thenBy { it.rank })
@@ -289,6 +313,7 @@ class AniListDiscoverRepository(
                     relationLabel = relationLabel(edge.relationType),
                     formatLabel = formatLabel(node.format, null),
                     isManga = isManga,
+                    isAnime = node.type == MediaType.ANIME,
                     siteUrl = node.siteUrl?.takeIf { it.isNotBlank() }
                         ?: if (node.type == MediaType.ANIME) {
                             "https://anilist.co/anime/${node.id}"
@@ -299,11 +324,15 @@ class AniListDiscoverRepository(
                 )
             }
 
+        val expectedType = mediaType.toGraphQlMediaType()
         val cleanRecommendations = recommendations?.nodes.orEmpty()
             .filterNotNull()
             .mapNotNull { node ->
                 val rec = node.mediaRecommendation ?: return@mapNotNull null
-                if (rec.type != MediaType.MANGA || rec.format == MediaFormat.NOVEL) return@mapNotNull null
+                if (rec.type != expectedType) return@mapNotNull null
+                if (mediaType == DiscoverMediaType.MANGA && rec.format == MediaFormat.NOVEL) {
+                    return@mapNotNull null
+                }
                 val recTitle = rec.title?.userPreferred?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 AniListRecommendation(
                     id = rec.id,
@@ -311,6 +340,7 @@ class AniListDiscoverRepository(
                     coverUrl = rec.coverImage?.extraLarge?.takeIf { it.isNotBlank() }
                         ?: rec.coverImage?.large.orEmpty(),
                     formatLabel = formatLabel(rec.format, null),
+                    isAnime = rec.type == MediaType.ANIME,
                     averageScore = rec.averageScore?.takeIf { it > 0 },
                     rating = node.rating,
                 )
@@ -336,13 +366,17 @@ class AniListDiscoverRepository(
             statusLabel = statusLabel(status),
             statusKey = status?.rawValue ?: "UNKNOWN",
             countryCode = countryOfOrigin,
+            mediaType = mediaType,
             chapters = chapters?.takeIf { it > 0 },
             volumes = volumes?.takeIf { it > 0 },
+            episodes = episodes?.takeIf { it > 0 },
+            duration = duration?.takeIf { it > 0 },
             averageScore = averageScore?.takeIf { it > 0 },
             meanScore = meanScore?.takeIf { it > 0 },
             popularity = popularity?.takeIf { it > 0 },
             favourites = favourites?.takeIf { it > 0 },
-            siteUrl = siteUrl?.takeIf { it.isNotBlank() } ?: "https://anilist.co/manga/$id",
+            siteUrl = siteUrl?.takeIf { it.isNotBlank() }
+                ?: "https://anilist.co/${if (mediaType == DiscoverMediaType.ANIME) "anime" else "manga"}/$id",
             genres = genres.orEmpty().filterNotNull().filter { it.isNotBlank() },
             startDate = formatFuzzyDate(startDate?.year, startDate?.month, startDate?.day),
             endDate = formatFuzzyDate(endDate?.year, endDate?.month, endDate?.day),
@@ -362,6 +396,11 @@ class AniListDiscoverRepository(
             .replace(Regex("[ \\t]+\\n"), "\n")
             .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
+    }
+
+    private fun DiscoverMediaType.toGraphQlMediaType(): MediaType = when (this) {
+        DiscoverMediaType.MANGA -> MediaType.MANGA
+        DiscoverMediaType.ANIME -> MediaType.ANIME
     }
 
     private fun LocalDate.toFuzzyDateInt(): Int = year * 10000 + month.number * 100 + day

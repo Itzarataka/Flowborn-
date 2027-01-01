@@ -83,6 +83,7 @@ import eu.kanade.tachiyomi.data.discover.ANILIST_DISCOVER_GENRES
 import eu.kanade.tachiyomi.data.discover.AniListDiscoverFeed
 import eu.kanade.tachiyomi.data.discover.AniListMedia
 import eu.kanade.tachiyomi.data.discover.AniListSortOption
+import eu.kanade.tachiyomi.data.discover.DiscoverMediaType
 import eu.kanade.tachiyomi.ui.browse.DiscoverViewModel
 import kotlinx.coroutines.delay
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -102,6 +103,7 @@ fun DiscoverScreen(
     feedListState: LazyListState,
     onSearchQueryChange: (String) -> Unit,
     onSearchSubmit: () -> Unit,
+    onSelectMediaType: (DiscoverMediaType) -> Unit,
     onSelectGenre: (String?) -> Unit,
     onSelectSort: (AniListSortOption) -> Unit,
     onClearFilters: () -> Unit,
@@ -155,8 +157,10 @@ fun DiscoverScreen(
                     .statusBarsPadding(),
             ) {
                 DiscoverHeader(
+                    mediaType = state.mediaType,
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = onSearchQueryChange,
+                    onSelectMediaType = onSelectMediaType,
                     onSearchSubmit = {
                         focusManager.clearFocus()
                         onSearchSubmit()
@@ -169,6 +173,18 @@ fun DiscoverScreen(
                         onOpenGlobalSearch(state.searchQuery.trim())
                     },
                 )
+
+                if (state.isFindingPlayback) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                if (!state.sourceSearchError.isNullOrBlank()) {
+                    Text(
+                        text = state.sourceSearchError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
 
                 if (state.isFilterActive) {
                     DiscoverFilterBar(
@@ -206,8 +222,10 @@ fun DiscoverScreen(
 
 @Composable
 private fun DiscoverHeader(
+    mediaType: DiscoverMediaType,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
+    onSelectMediaType: (DiscoverMediaType) -> Unit,
     onSearchSubmit: () -> Unit,
     onClearSearch: () -> Unit,
     onOpenGlobalSearch: () -> Unit,
@@ -264,6 +282,23 @@ private fun DiscoverHeader(
             }
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DiscoverMediaType.entries.forEach { type ->
+                FilterChip(
+                    selected = mediaType == type,
+                    onClick = { onSelectMediaType(type) },
+                    label = { Text(type.label) },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                )
+            }
+        }
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -290,7 +325,11 @@ private fun DiscoverHeader(
                 ) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            text = "Search manga, manhwa, manhua…",
+                            text = if (mediaType == DiscoverMediaType.ANIME) {
+                                "Search anime…"
+                            } else {
+                                "Search manga, manhwa, manhua…"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

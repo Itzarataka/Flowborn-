@@ -9,10 +9,13 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.anime.data.AnimeRepository
+import eu.kanade.tachiyomi.anime.data.AnimeWatchTarget
 import eu.kanade.tachiyomi.data.discover.AniListDiscoverFeed
 import eu.kanade.tachiyomi.data.discover.AniListDiscoverRepository
 import eu.kanade.tachiyomi.data.discover.AniListMedia
 import eu.kanade.tachiyomi.data.discover.AniListSortOption
+import eu.kanade.tachiyomi.data.discover.DiscoverMediaType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,6 +32,7 @@ import kotlinx.coroutines.launch
 class DiscoverViewModel(
     private val repository: AniListDiscoverRepository,
     sourcePreferences: SourcePreferences,
+    private val animeRepository: AnimeRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(State())
@@ -37,6 +41,7 @@ class DiscoverViewModel(
     private var feedJob: Job? = null
     private var searchJob: Job? = null
     private var debounceJob: Job? = null
+    private var playbackJob: Job? = null
 
     init {
         loadFeed(forceRefresh = false)
@@ -45,6 +50,85 @@ class DiscoverViewModel(
                 .collectLatest { count ->
                     _state.update { it.copy(extensionUpdatesCount = count) }
                 }
+        }
+    }
+
+    fun watchAnimeFromInstalledSources(query: String) {
+        val title = query.trim()
+        if (title.isEmpty()) {
+            _state.update {
+                it.copy(sourceSearchError = "Type an anime title to search your installed extensions.")
+            }
+            return
+        }
+        if (_state.value.isFindingPlayback) return
+        playbackJob?.cancel()
+        playbackJob = viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    isFindingPlayback = true,
+                    sourceSearchError = null,
+                    playTarget = null,
+                )
+            }
+            try {
+                val target = animeRepository.findPlayableAnime(listOf(title))
+                _state.update {
+                    it.copy(
+                        isFindingPlayback = false,
+                        playTarget = target,
+                        sourceSearchError = if (target == null) {
+                            "No matching anime was found in your installed extensions."
+                        } else {
+                            null
+                        },
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isFindingPlayback = false,
+                        sourceSearchError = e.message?.takeIf { msg -> msg.isNotBlank() }
+                            ?: "Unable to search your installed anime extensions.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun consumePlayTarget() {
+        _state.update { it.copy(playTarget = null) }
+    }
+
+    fun setMediaType(mediaType: DiscoverMediaType) {
+        if (_state.value.mediaType == mediaType) return
+        debounceJob?.cancel()
+        searchJob?.cancel()
+        feedJob?.cancel()
+        playbackJob?.cancel()
+        _state.update {
+            it.copy(
+                mediaType = mediaType,
+                feed = null,
+                isLoadingFeed = true,
+                isRefreshing = false,
+                feedError = null,
+                searchResults = emptyList(),
+                searchError = null,
+                isSearching = false,
+                isLoadingMore = false,
+                currentPage = 1,
+                hasNextPage = false,
+                isFindingPlayback = false,
+                sourceSearchError = null,
+            )
+        }
+        if (_state.value.isFilterActive) {
+            executeSearch(page = 1, append = false)
+        } else {
+            loadFeed(forceRefresh = false)
         }
     }
 
@@ -70,7 +154,7 @@ class DiscoverViewModel(
         val previous = _state.value.searchQuery
         if (previous == query) return
 
-        _state.update { it.copy(searchQuery = query) }
+        _state.update { it.copy(searchQuery = query, sourceSearchError = null) }
         debounceJob?.cancel()
 
         val stateNow = _state.value
@@ -173,6 +257,7 @@ class DiscoverViewModel(
 
     private fun loadFeed(forceRefresh: Boolean) {
         feedJob?.cancel()
+        val mediaType = _state.value.mediaType
         feedJob = viewModelScope.launch {
             val hasExisting = _state.value.feed != null
             _state.update {
@@ -183,7 +268,11 @@ class DiscoverViewModel(
                 )
             }
             try {
-                val feed = repository.getDiscoverFeed(forceRefresh = forceRefresh)
+                val feed = repository.getDiscoverFeed(
+                    mediaType = mediaType,
+                    forceRefresh = forceRefresh,
+                )
+                if (_state.value.mediaType != mediaType) return@launch
                 _state.update {
                     it.copy(
                         feed = feed,
@@ -195,6 +284,7 @@ class DiscoverViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (_state.value.mediaType != mediaType) return@launch
                 _state.update {
                     it.copy(
                         isLoadingFeed = false,
@@ -225,8 +315,10 @@ class DiscoverViewModel(
                     genre = snapshot.selectedGenre,
                     sort = snapshot.sort,
                     page = page,
+                    mediaType = snapshot.mediaType,
                 )
                 _state.update { current ->
+                    if (current.mediaType != snapshot.mediaType) return@update current
                     val merged = if (append) {
                         (current.searchResults + result.items).distinctBy { it.id }
                     } else {
@@ -245,6 +337,7 @@ class DiscoverViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (_state.value.mediaType != snapshot.mediaType) return@launch
                 _state.update {
                     it.copy(
                         isSearching = false,
@@ -260,6 +353,7 @@ class DiscoverViewModel(
 
     @Immutable
     data class State(
+        val mediaType: DiscoverMediaType = DiscoverMediaType.MANGA,
         val feed: AniListDiscoverFeed? = null,
         val isLoadingFeed: Boolean = true,
         val isRefreshing: Boolean = false,
@@ -274,6 +368,9 @@ class DiscoverViewModel(
         val currentPage: Int = 1,
         val hasNextPage: Boolean = false,
         val extensionUpdatesCount: Int = 0,
+        val isFindingPlayback: Boolean = false,
+        val sourceSearchError: String? = null,
+        val playTarget: AnimeWatchTarget? = null,
     ) {
         val isFilterActive: Boolean
             get() = searchQuery.isNotBlank() || selectedGenre != null

@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-8 - 2027-01-01
+
+Added search to anime extensions, added tapping the player to hide the anime player overlay, and added an Anime mode to Discover powered by AniList with anime feeds, search, filters, details, and related titles. Anime found in Discover can now be resolved and played directly through installed anime extensions when a matching source is available.
+
 ## v1.3.0-beta-7 - 2027-01-01
 
 Added native anime support. Browse and search anime sources from Aniyomi-compatible extension repositories, install and manage anime extensions, keep an anime watchlist, pick episodes, and watch with a built-in player with hoster/quality selection, subtitle and audio track selection, resume, progress tracking, and next-episode playback.

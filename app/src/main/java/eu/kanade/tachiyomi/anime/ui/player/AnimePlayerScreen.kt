@@ -5,9 +5,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,6 +106,9 @@ fun AnimePlayerScreen(
     }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var currentTracks by remember { mutableStateOf(Tracks.EMPTY) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    val playerViewHolder = remember { arrayOfNulls<PlayerView>(1) }
+    val overlayInteractionSource = remember { MutableInteractionSource() }
 
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
@@ -186,187 +192,204 @@ fun AnimePlayerScreen(
                     player = exoPlayer
                     useController = true
                     keepScreenOn = true
+                    controllerShowTimeoutMs = 4_000
+                    controllerHideOnTouch = true
+                    setControllerVisibilityListener(
+                        PlayerView.ControllerVisibilityListener { visibility ->
+                            controlsVisible = visibility == View.VISIBLE
+                        },
+                    )
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
+                    playerViewHolder[0] = this
+                    post { showController() }
                 }
             },
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .statusBarsPadding()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            IconButton(onClick = navigator::pop) {
-                Icon(
-                    imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = null,
-                    tint = Color.White,
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = state.anime?.title.orEmpty(),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!state.episode?.name.isNullOrBlank()) {
+        if (controlsVisible) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = overlayInteractionSource,
+                        indication = null,
+                    ) {
+                        playerViewHolder[0]?.hideController()
+                    }
+                    .statusBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IconButton(onClick = navigator::pop) {
+                    Icon(
+                        imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
+                        contentDescription = null,
+                        tint = Color.White,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = state.episode?.name.orEmpty(),
-                        color = Color.White.copy(alpha = 0.8f),
+                        text = state.anime?.title.orEmpty(),
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-            }
-
-            if (state.hosters.size > 1) {
-                var expanded by remember { mutableStateOf(false) }
-                Box {
-                    TextButton(onClick = { expanded = true }) {
+                    if (!state.episode?.name.isNullOrBlank()) {
                         Text(
-                            text = state.selectedHoster?.hosterName ?: stringResource(MR.strings.anime_select_hoster),
-                            color = Color.White,
+                            text = state.episode?.name.orEmpty(),
+                            color = Color.White.copy(alpha = 0.8f),
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        state.hosters.forEachIndexed { index, hoster ->
-                            DropdownMenuItem(
-                                text = { Text(hoster.hosterName.ifBlank { "Hoster ${index + 1}" }) },
-                                onClick = {
-                                    expanded = false
-                                    viewModel.selectHoster(index)
-                                },
+                }
+
+                if (state.hosters.size > 1) {
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        TextButton(onClick = { expanded = true }) {
+                            Text(
+                                text = state.selectedHoster?.hosterName ?: stringResource(MR.strings.anime_select_hoster),
+                                color = Color.White,
+                                maxLines = 1,
                             )
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            state.hosters.forEachIndexed { index, hoster ->
+                                DropdownMenuItem(
+                                    text = { Text(hoster.hosterName.ifBlank { "Hoster ${index + 1}" }) },
+                                    onClick = {
+                                        expanded = false
+                                        viewModel.selectHoster(index)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            if (state.videos.size > 1) {
-                var expanded by remember { mutableStateOf(false) }
-                Box {
-                    TextButton(onClick = { expanded = true }) {
-                        Text(
-                            text = video?.displayLabel() ?: stringResource(MR.strings.anime_select_quality),
-                            color = Color.White,
-                            maxLines = 1,
-                        )
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        state.videos.forEachIndexed { index, item ->
-                            DropdownMenuItem(
-                                text = { Text(item.displayLabel()) },
-                                onClick = {
-                                    expanded = false
-                                    viewModel.selectVideo(index)
-                                },
+                if (state.videos.size > 1) {
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        TextButton(onClick = { expanded = true }) {
+                            Text(
+                                text = video?.displayLabel() ?: stringResource(MR.strings.anime_select_quality),
+                                color = Color.White,
+                                maxLines = 1,
                             )
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            state.videos.forEachIndexed { index, item ->
+                                DropdownMenuItem(
+                                    text = { Text(item.displayLabel()) },
+                                    onClick = {
+                                        expanded = false
+                                        viewModel.selectVideo(index)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            val audioGroups = currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-            if (audioGroups.size > 1) {
-                var expanded by remember { mutableStateOf(false) }
-                val selectedLabel = audioGroups.firstOrNull { it.isSelected }
-                    ?.mediaTrackGroup?.takeIf { it.length > 0 }
-                    ?.getFormat(0)
-                    ?.let { it.label ?: it.language }
-                    ?: "Audio"
-                Box {
-                    TextButton(onClick = { expanded = true }) {
-                        Text(text = selectedLabel, color = Color.White, maxLines = 1)
+                val audioGroups = currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                if (audioGroups.size > 1) {
+                    var expanded by remember { mutableStateOf(false) }
+                    val selectedLabel = audioGroups.firstOrNull { it.isSelected }
+                        ?.mediaTrackGroup?.takeIf { it.length > 0 }
+                        ?.getFormat(0)
+                        ?.let { it.label ?: it.language }
+                        ?: "Audio"
+                    Box {
+                        TextButton(onClick = { expanded = true }) {
+                            Text(text = selectedLabel, color = Color.White, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            audioGroups.forEachIndexed { index, group ->
+                                val format = group.mediaTrackGroup.takeIf { it.length > 0 }?.getFormat(0)
+                                val label = format?.label ?: format?.language ?: "Audio ${index + 1}"
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        expanded = false
+                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+                                            .buildUpon()
+                                            .setOverrideForType(
+                                                TrackSelectionOverride(group.mediaTrackGroup, 0),
+                                            )
+                                            .build()
+                                    },
+                                )
+                            }
+                        }
                     }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        audioGroups.forEachIndexed { index, group ->
-                            val format = group.mediaTrackGroup.takeIf { it.length > 0 }?.getFormat(0)
-                            val label = format?.label ?: format?.language ?: "Audio ${index + 1}"
+                }
+
+                val textGroups = currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+                if (textGroups.isNotEmpty()) {
+                    var expanded by remember { mutableStateOf(false) }
+                    val selectedLabel = textGroups.firstOrNull { it.isSelected }
+                        ?.mediaTrackGroup?.takeIf { it.length > 0 }
+                        ?.getFormat(0)
+                        ?.let { it.label ?: it.language }
+                        ?: "CC"
+                    Box {
+                        TextButton(onClick = { expanded = true }) {
+                            Text(text = selectedLabel, color = Color.White, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             DropdownMenuItem(
-                                text = { Text(label) },
+                                text = { Text("Off") },
                                 onClick = {
                                     expanded = false
                                     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                                         .buildUpon()
-                                        .setOverrideForType(
-                                            TrackSelectionOverride(group.mediaTrackGroup, 0),
-                                        )
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                                         .build()
                                 },
                             )
+                            textGroups.forEachIndexed { index, group ->
+                                val format = group.mediaTrackGroup.takeIf { it.length > 0 }?.getFormat(0)
+                                val label = format?.label ?: format?.language ?: "Subtitle ${index + 1}"
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        expanded = false
+                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+                                            .buildUpon()
+                                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                            .setOverrideForType(
+                                                TrackSelectionOverride(group.mediaTrackGroup, 0),
+                                            )
+                                            .build()
+                                    },
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            val textGroups = currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-            if (textGroups.isNotEmpty()) {
-                var expanded by remember { mutableStateOf(false) }
-                val selectedLabel = textGroups.firstOrNull { it.isSelected }
-                    ?.mediaTrackGroup?.takeIf { it.length > 0 }
-                    ?.getFormat(0)
-                    ?.let { it.label ?: it.language }
-                    ?: "CC"
-                Box {
-                    TextButton(onClick = { expanded = true }) {
-                        Text(text = selectedLabel, color = Color.White, maxLines = 1)
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Off") },
-                            onClick = {
-                                expanded = false
-                                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                                    .buildUpon()
-                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                    .build()
-                            },
-                        )
-                        textGroups.forEachIndexed { index, group ->
-                            val format = group.mediaTrackGroup.takeIf { it.length > 0 }?.getFormat(0)
-                            val label = format?.label ?: format?.language ?: "Subtitle ${index + 1}"
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    expanded = false
-                                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                                        .buildUpon()
-                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                        .setOverrideForType(
-                                            TrackSelectionOverride(group.mediaTrackGroup, 0),
-                                        )
-                                        .build()
-                                },
-                            )
+                val nextEpisodeUrl = state.nextEpisodeUrl()
+                IconButton(
+                    onClick = {
+                        if (nextEpisodeUrl != null) {
+                            exoPlayer.pause()
+                            navigator.replace(AnimePlayerRoute(animeId = animeId, episodeUrl = nextEpisodeUrl))
                         }
-                    }
+                    },
+                    enabled = nextEpisodeUrl != null,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.SkipNext,
+                        contentDescription = stringResource(MR.strings.anime_next_episode),
+                        tint = if (nextEpisodeUrl != null) Color.White else Color.White.copy(alpha = 0.35f),
+                    )
                 }
-            }
-
-            val nextEpisodeUrl = state.nextEpisodeUrl()
-            IconButton(
-                onClick = {
-                    if (nextEpisodeUrl != null) {
-                        exoPlayer.pause()
-                        navigator.replace(AnimePlayerRoute(animeId = animeId, episodeUrl = nextEpisodeUrl))
-                    }
-                },
-                enabled = nextEpisodeUrl != null,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipNext,
-                    contentDescription = stringResource(MR.strings.anime_next_episode),
-                    tint = if (nextEpisodeUrl != null) Color.White else Color.White.copy(alpha = 0.35f),
-                )
             }
         }
 

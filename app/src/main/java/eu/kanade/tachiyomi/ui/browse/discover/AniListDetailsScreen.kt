@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.discover
 
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,6 +14,8 @@ import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import mihon.core.navigation.AniListDetailsRoute
+import mihon.core.navigation.AnimeDetailsRoute
+import mihon.core.navigation.AnimePlayerRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 
@@ -21,6 +24,7 @@ fun AniListDetailsScreen(
     mediaId: Int,
     initialTitle: String,
     initialCoverUrl: String,
+    isAnime: Boolean = false,
 ) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
@@ -31,9 +35,26 @@ fun AniListDetailsScreen(
             mediaId = mediaId,
             initialTitle = initialTitle,
             initialCoverUrl = initialCoverUrl,
+            isAnime = isAnime,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.watchTarget) {
+        val target = state.watchTarget ?: return@LaunchedEffect
+        viewModel.consumeWatchTarget()
+        val episodeUrl = target.episodeUrl
+        if (episodeUrl != null) {
+            navigator.push(
+                AnimePlayerRoute(
+                    animeId = target.animeId,
+                    episodeUrl = episodeUrl,
+                ),
+            )
+        } else {
+            navigator.push(AnimeDetailsRoute(target.animeId))
+        }
+    }
 
     AniListDetailsScreen(
         state = state,
@@ -42,6 +63,7 @@ fun AniListDetailsScreen(
         onFindSources = { query ->
             navigator.push(GlobalSearchRoute(searchQuery = query))
         },
+        onWatchAnime = viewModel::watchAnime,
         onOpenExternalUrl = { url ->
             context.openInBrowser(url)
         },
@@ -59,12 +81,13 @@ fun AniListDetailsScreen(
             resultEventBus.sendResult(DiscoverSelectGenreEvent(genre))
             navigator.popToRoot()
         },
-        onOpenRelatedManga = { relatedId, title, coverUrl ->
+        onOpenRelatedMedia = { relatedId, title, coverUrl, relatedIsAnime ->
             navigator.push(
                 AniListDetailsRoute(
                     mediaId = relatedId,
                     title = title,
                     coverUrl = coverUrl,
+                    isAnime = relatedIsAnime,
                 ),
             )
         },

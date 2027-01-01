@@ -2,10 +2,11 @@ query AniListDiscoverFeed(
   $seasonStart: FuzzyDateInt!,
   $seasonEnd: FuzzyDateInt!,
   $yearStart: FuzzyDateInt!,
+  $mediaType: MediaType!,
 ) {
   trending: Page(page: 1, perPage: 16) {
     media(
-      type: MANGA,
+      type: $mediaType,
       format_not_in: [NOVEL],
       isAdult: false,
       sort: [TRENDING_DESC, POPULARITY_DESC],
@@ -15,7 +16,7 @@ query AniListDiscoverFeed(
   }
   seasonal: Page(page: 1, perPage: 16) {
     media(
-      type: MANGA,
+      type: $mediaType,
       format_not_in: [NOVEL],
       isAdult: false,
       startDate_greater: $seasonStart,
@@ -27,7 +28,7 @@ query AniListDiscoverFeed(
   }
   recentYear: Page(page: 1, perPage: 16) {
     media(
-      type: MANGA,
+      type: $mediaType,
       format_not_in: [NOVEL],
       isAdult: false,
       startDate_greater: $yearStart,
@@ -38,7 +39,7 @@ query AniListDiscoverFeed(
   }
   popular: Page(page: 1, perPage: 16) {
     media(
-      type: MANGA,
+      type: $mediaType,
       format_not_in: [NOVEL],
       isAdult: false,
       sort: [POPULARITY_DESC],
@@ -48,7 +49,7 @@ query AniListDiscoverFeed(
   }
   topRated: Page(page: 1, perPage: 16) {
     media(
-      type: MANGA,
+      type: $mediaType,
       format_not_in: [NOVEL],
       isAdult: false,
       averageScore_greater: 70,

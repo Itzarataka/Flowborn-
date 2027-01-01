@@ -1,7 +1,8 @@
-query AniListDiscoverDetails($mediaId: Int!) {
-  Media(id: $mediaId, type: MANGA) {
+query AniListDiscoverDetails($mediaId: Int!, $mediaType: MediaType!) {
+  Media(id: $mediaId, type: $mediaType) {
     id
     idMal
+    type
     title {
       userPreferred
       english
@@ -21,6 +22,8 @@ query AniListDiscoverDetails($mediaId: Int!) {
     countryOfOrigin
     chapters
     volumes
+    episodes
+    duration
     averageScore
     meanScore
     popularity

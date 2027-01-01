@@ -92,6 +92,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
             mediaId = route.mediaId,
             initialTitle = route.title,
             initialCoverUrl = route.coverUrl,
+            isAnime = route.isAnime,
         )
     }
     entry<GlobalSearchRoute> { route ->

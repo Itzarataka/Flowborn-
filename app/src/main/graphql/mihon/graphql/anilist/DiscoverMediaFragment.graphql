@@ -1,5 +1,6 @@
 fragment DiscoverMediaFragment on Media {
   id
+  type
   title {
     userPreferred
     english
@@ -17,6 +18,8 @@ fragment DiscoverMediaFragment on Media {
   status
   chapters
   volumes
+  episodes
+  duration
   averageScore
   popularity
   genres

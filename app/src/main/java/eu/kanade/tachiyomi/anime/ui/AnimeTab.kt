@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.anime.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +89,8 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 fun AnimeTab() {
     val pagerState = rememberPagerState(initialPage = 0) { 3 }
     val scope = rememberCoroutineScope()
+    val extensionsViewModel = metroViewModel<AnimeExtensionsViewModel>()
+    val extensionsState by extensionsViewModel.state.collectAsStateWithLifecycle()
     val tabs = listOf(
         animeWatchlistTab(
             onOpenBrowse = {
@@ -99,12 +102,21 @@ fun AnimeTab() {
                 scope.launch { pagerState.animateScrollToPage(2) }
             },
         ),
-        animeExtensionsTab(),
+        animeExtensionsTab(extensionsViewModel),
     )
+
+    BackHandler(
+        enabled = pagerState.currentPage == 2 && extensionsState.searchQuery != null,
+    ) {
+        extensionsViewModel.search(null)
+    }
+
     TabbedScreen(
         titleRes = MR.strings.label_anime,
         tabs = tabs,
         state = pagerState,
+        searchQuery = extensionsState.searchQuery,
+        onChangeSearchQuery = extensionsViewModel::search,
     )
 }
 
@@ -439,13 +451,15 @@ private fun animeSourcesTab(
 }
 
 @Composable
-private fun animeExtensionsTab(): TabContent {
-    val viewModel = metroViewModel<AnimeExtensionsViewModel>()
+private fun animeExtensionsTab(
+    viewModel: AnimeExtensionsViewModel,
+): TabContent {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAddRepo by remember { mutableStateOf(false) }
 
     return TabContent(
         titleRes = MR.strings.label_extensions,
+        searchEnabled = true,
         content = { contentPadding, snackbarHostState ->
             LaunchedEffect(state.message) {
                 val message = state.message
@@ -465,127 +479,147 @@ private fun animeExtensionsTab(): TabContent {
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                item(key = "actions") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(onClick = { showAddRepo = true }) {
-                            Icon(MaterialSymbols.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(MR.strings.anime_add_repository))
-                        }
-                        OutlinedButton(onClick = viewModel::refresh) {
-                            if (state.isRefreshing) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(MaterialSymbols.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(MR.strings.anime_refresh))
-                        }
-                    }
-                }
-
-                item(key = "repos_header") {
-                    SectionHeader(stringResource(MR.strings.anime_repositories))
-                }
-                if (state.repos.isEmpty()) {
-                    item(key = "repos_empty") {
-                        Text(
-                            text = stringResource(MR.strings.anime_no_repositories),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    items(state.repos, key = { it.url }) { repo ->
+                if (state.searchQuery == null) {
+                    item(key = "actions") {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = repo.name ?: repo.url,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = repo.url,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (!repo.error.isNullOrBlank()) {
+                            Button(onClick = { showAddRepo = true }) {
+                                Icon(MaterialSymbols.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(MR.strings.anime_add_repository))
+                            }
+                            OutlinedButton(onClick = viewModel::refresh) {
+                                if (state.isRefreshing) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(MaterialSymbols.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(MR.strings.anime_refresh))
+                            }
+                        }
+                    }
+
+                    item(key = "repos_header") {
+                        SectionHeader(stringResource(MR.strings.anime_repositories))
+                    }
+                    if (state.repos.isEmpty()) {
+                        item(key = "repos_empty") {
+                            Text(
+                                text = stringResource(MR.strings.anime_no_repositories),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        items(state.repos, key = { it.url }) { repo ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${stringResource(MR.strings.anime_repository_failed)}: ${repo.error}",
+                                        text = repo.name ?: repo.url,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = repo.url,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (!repo.error.isNullOrBlank()) {
+                                        Text(
+                                            text = "${stringResource(MR.strings.anime_repository_failed)}: ${repo.error}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { viewModel.removeRepo(repo.url) }) {
+                                    Icon(
+                                        imageVector = MaterialSymbols.Rounded.Delete,
+                                        contentDescription = stringResource(MR.strings.anime_remove_repository),
                                     )
                                 }
                             }
-                            IconButton(onClick = { viewModel.removeRepo(repo.url) }) {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Delete,
-                                    contentDescription = stringResource(MR.strings.anime_remove_repository),
-                                )
-                            }
                         }
                     }
                 }
 
-                if (state.notLoaded.isNotEmpty()) {
-                    item(key = "not_loaded_header") {
-                        SectionHeader(stringResource(MR.strings.anime_not_loaded_extensions))
-                    }
-                    items(state.notLoaded, key = { it.pkgName }) { extension ->
-                        NotLoadedRow(
-                            extension = extension,
-                            busy = extension.pkgName in state.busyPackages,
-                            onTrust = { viewModel.trust(extension) },
-                        )
-                    }
-                }
-
-                if (state.loaded.isNotEmpty()) {
-                    item(key = "installed_header") {
-                        SectionHeader(stringResource(MR.strings.anime_installed_extensions))
-                    }
-                    items(state.loaded, key = { it.pkgName }) { extension ->
-                        InstalledRow(
-                            extension = extension,
-                            busy = extension.pkgName in state.busyPackages,
-                            onUninstall = { viewModel.uninstall(extension.pkgName) },
-                        )
-                    }
-                }
-
-                item(key = "available_header") {
-                    SectionHeader(stringResource(MR.strings.anime_available_extensions))
-                }
-                if (state.available.isEmpty() && !state.isRefreshing) {
-                    item(key = "available_empty") {
+                val isSearching = state.searchQuery != null
+                val hasExtensionResults = state.loaded.isNotEmpty() ||
+                    state.notLoaded.isNotEmpty() ||
+                    state.available.isNotEmpty()
+                if (isSearching && !hasExtensionResults && !state.isRefreshing) {
+                    item(key = "search_empty") {
                         Text(
-                            text = stringResource(MR.strings.anime_no_results),
+                            text = stringResource(MR.strings.no_results_found),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 24.dp),
                         )
                     }
-                } else {
-                    items(state.available, key = { it.pkgName }) { extension ->
-                        val installedVersion = state.loaded.firstOrNull { it.pkgName == extension.pkgName }?.versionCode
-                            ?: state.notLoaded.firstOrNull { it.pkgName == extension.pkgName }?.versionCode
-                        AvailableRow(
-                            extension = extension,
-                            installedVersionCode = installedVersion,
-                            busy = extension.pkgName in state.busyPackages,
-                            onInstall = { viewModel.install(extension) },
-                            onUpdate = { viewModel.update(extension) },
-                        )
+                }
+
+                if (!isSearching || hasExtensionResults) {
+                    if (state.notLoaded.isNotEmpty()) {
+                        item(key = "not_loaded_header") {
+                            SectionHeader(stringResource(MR.strings.anime_not_loaded_extensions))
+                        }
+                        items(state.notLoaded, key = { it.pkgName }) { extension ->
+                            NotLoadedRow(
+                                extension = extension,
+                                busy = extension.pkgName in state.busyPackages,
+                                onTrust = { viewModel.trust(extension) },
+                            )
+                        }
+                    }
+
+                    if (state.loaded.isNotEmpty()) {
+                        item(key = "installed_header") {
+                            SectionHeader(stringResource(MR.strings.anime_installed_extensions))
+                        }
+                        items(state.loaded, key = { it.pkgName }) { extension ->
+                            InstalledRow(
+                                extension = extension,
+                                busy = extension.pkgName in state.busyPackages,
+                                onUninstall = { viewModel.uninstall(extension.pkgName) },
+                            )
+                        }
+                    }
+
+                    if (!isSearching || state.available.isNotEmpty()) {
+                        item(key = "available_header") {
+                            SectionHeader(stringResource(MR.strings.anime_available_extensions))
+                        }
+                        if (state.available.isEmpty() && !state.isRefreshing) {
+                            item(key = "available_empty") {
+                                Text(
+                                    text = stringResource(MR.strings.anime_no_results),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            items(state.available, key = { it.pkgName }) { extension ->
+                                val installedVersion = state.loaded.firstOrNull { it.pkgName == extension.pkgName }?.versionCode
+                                    ?: state.notLoaded.firstOrNull { it.pkgName == extension.pkgName }?.versionCode
+                                AvailableRow(
+                                    extension = extension,
+                                    installedVersionCode = installedVersion,
+                                    busy = extension.pkgName in state.busyPackages,
+                                    onInstall = { viewModel.install(extension) },
+                                    onUpdate = { viewModel.update(extension) },
+                                )
+                            }
+                        }
                     }
                 }
             }

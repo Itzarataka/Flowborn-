@@ -79,17 +79,29 @@ fun AniListDetailsScreen(
     navigateUp: () -> Unit,
     onRefresh: () -> Unit,
     onFindSources: (String) -> Unit,
+    onWatchAnime: (List<String>) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
     onCopyTitle: (String) -> Unit,
     onShare: (title: String, url: String) -> Unit,
     onClickGenre: (String) -> Unit,
-    onOpenRelatedManga: (mediaId: Int, title: String, coverUrl: String) -> Unit,
+    onOpenRelatedMedia: (mediaId: Int, title: String, coverUrl: String, isAnime: Boolean) -> Unit,
 ) {
     val details = state.details
     val displayTitle = details?.title ?: state.fallbackTitle.ifBlank { "Details" }
     val displayCover = details?.coverUrl?.takeIf { it.isNotBlank() } ?: state.fallbackCoverUrl
     val displayBanner = details?.bannerUrl ?: displayCover
     val siteUrl = details?.siteUrl.orEmpty()
+    val isAnime = details?.isAnime ?: state.isAnime
+    val watchTitles = buildList {
+        details?.let { info ->
+            add(info.title)
+            info.englishTitle?.let(::add)
+            info.romajiTitle?.let(::add)
+            info.nativeTitle?.let(::add)
+            addAll(info.synonyms)
+        }
+        if (isEmpty() && state.fallbackTitle.isNotBlank()) add(state.fallbackTitle)
+    }.distinct()
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -155,13 +167,30 @@ fun AniListDetailsScreen(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (state.fallbackTitle.isNotBlank()) {
-                                    Button(onClick = { onFindSources(state.fallbackTitle) }) {
-                                        Text("Find Sources")
+                                    if (state.isAnime) {
+                                        Button(
+                                            onClick = { onWatchAnime(listOf(state.fallbackTitle)) },
+                                            enabled = !state.isLoadingPlayback,
+                                        ) {
+                                            Text(if (state.isLoadingPlayback) "Finding anime…" else "Watch Now")
+                                        }
+                                    } else {
+                                        Button(onClick = { onFindSources(state.fallbackTitle) }) {
+                                            Text("Find Sources")
+                                        }
                                     }
                                 }
                                 TextButton(onClick = onRefresh) {
                                     Text("Retry")
                                 }
+                            }
+                            if (state.watchError != null) {
+                                Text(
+                                    text = state.watchError,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                     }
@@ -223,22 +252,48 @@ fun AniListDetailsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Button(
-                                onClick = { onFindSources(details.searchQuery) },
+                                onClick = {
+                                    if (isAnime) {
+                                        onWatchAnime(watchTitles)
+                                    } else {
+                                        onFindSources(details.searchQuery)
+                                    }
+                                },
+                                enabled = !(isAnime && state.isLoadingPlayback),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp),
                                 shape = RoundedCornerShape(14.dp),
                             ) {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.TravelExplore,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                                if (isAnime && state.isLoadingPlayback) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = MaterialSymbols.Rounded.TravelExplore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Find Sources & Read",
+                                    text = when {
+                                        !isAnime -> "Find Sources & Read"
+                                        state.isLoadingPlayback -> "Finding anime…"
+                                        else -> "Watch Now"
+                                    },
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
+                                )
+                            }
+
+                            if (isAnime && !state.watchError.isNullOrBlank()) {
+                                Text(
+                                    text = state.watchError,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
                                 )
                             }
 
@@ -442,8 +497,10 @@ fun AniListDetailsScreen(
                                         RelationCard(
                                             relation = rel,
                                             onClick = {
-                                                if (rel.isManga) {
-                                                    onOpenRelatedManga(rel.id, rel.title, rel.coverUrl)
+                                                if (rel.isAnime) {
+                                                    onOpenRelatedMedia(rel.id, rel.title, rel.coverUrl, true)
+                                                } else if (rel.isManga) {
+                                                    onOpenRelatedMedia(rel.id, rel.title, rel.coverUrl, false)
                                                 } else {
                                                     onOpenExternalUrl(rel.siteUrl)
                                                 }
@@ -480,7 +537,7 @@ fun AniListDetailsScreen(
                                         RecommendationCard(
                                             recommendation = rec,
                                             onClick = {
-                                                onOpenRelatedManga(rec.id, rec.title, rec.coverUrl)
+                                                onOpenRelatedMedia(rec.id, rec.title, rec.coverUrl, rec.isAnime)
                                             },
                                         )
                                     }
@@ -789,16 +846,29 @@ private fun DetailsStatsCard(
                 label = "Popular",
                 modifier = Modifier.weight(1f),
             )
-            StatColumn(
-                value = details.chapters?.toString() ?: "—",
-                label = "Chapters",
-                modifier = Modifier.weight(1f),
-            )
-            StatColumn(
-                value = details.volumes?.toString() ?: "—",
-                label = "Volumes",
-                modifier = Modifier.weight(1f),
-            )
+            if (details.isAnime) {
+                StatColumn(
+                    value = details.episodes?.toString() ?: "—",
+                    label = "Episodes",
+                    modifier = Modifier.weight(1f),
+                )
+                StatColumn(
+                    value = details.duration?.let { "${it}m" } ?: "—",
+                    label = "Duration",
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                StatColumn(
+                    value = details.chapters?.toString() ?: "—",
+                    label = "Chapters",
+                    modifier = Modifier.weight(1f),
+                )
+                StatColumn(
+                    value = details.volumes?.toString() ?: "—",
+                    label = "Volumes",
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

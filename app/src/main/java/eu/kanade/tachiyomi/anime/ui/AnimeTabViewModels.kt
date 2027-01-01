@@ -103,6 +103,7 @@ data class AnimeExtensionsState(
     val isRefreshing: Boolean = false,
     val busyPackages: Set<String> = emptySet(),
     val message: String? = null,
+    val searchQuery: String? = null,
 )
 
 @Inject
@@ -113,12 +114,14 @@ class AnimeExtensionsViewModel(
 ) : ViewModel() {
     private val busyPackages = MutableStateFlow<Set<String>>(emptySet())
     private val message = MutableStateFlow<String?>(null)
+    private val searchQuery = MutableStateFlow<String?>(null)
 
     private data class Extras(
         val repos: List<AnimeRepoState>,
         val isRefreshing: Boolean,
         val busyPackages: Set<String>,
         val message: String?,
+        val searchQuery: String?,
     )
 
     val state: StateFlow<AnimeExtensionsState> = combine(
@@ -127,21 +130,36 @@ class AnimeExtensionsViewModel(
             extensionManager.isRefreshing,
             busyPackages,
             message,
-        ) { repos, isRefreshing, busy, msg ->
-            Extras(repos = repos, isRefreshing = isRefreshing, busyPackages = busy, message = msg)
+            searchQuery,
+        ) { repos, isRefreshing, busy, msg, query ->
+            Extras(
+                repos = repos,
+                isRefreshing = isRefreshing,
+                busyPackages = busy,
+                message = msg,
+                searchQuery = query,
+            )
         },
         extensionManager.loaded,
         extensionManager.notLoaded,
         extensionManager.available,
     ) { extras, loaded, notLoaded, available ->
+        val query = extras.searchQuery
         AnimeExtensionsState(
-            loaded = loaded.sortedBy { it.name.lowercase() },
-            notLoaded = notLoaded.sortedBy { it.name.lowercase() },
-            available = available,
+            loaded = loaded
+                .filter { extensionMatches(query, it.name, it.pkgName, it.sources.map { source -> source.name }) }
+                .sortedBy { it.name.lowercase() },
+            notLoaded = notLoaded
+                .filter { extensionMatches(query, it.name, it.pkgName, emptyList()) }
+                .sortedBy { it.name.lowercase() },
+            available = available.filter {
+                extensionMatches(query, it.name, it.pkgName, it.sources.map { source -> source.name })
+            },
             repos = extras.repos,
             isRefreshing = extras.isRefreshing,
             busyPackages = extras.busyPackages,
             message = extras.message,
+            searchQuery = query,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnimeExtensionsState())
 
@@ -149,6 +167,10 @@ class AnimeExtensionsViewModel(
         viewModelScope.launch {
             extensionManager.refreshAvailable(silent = false)
         }
+    }
+
+    fun search(query: String?) {
+        searchQuery.value = query
     }
 
     fun addRepo(url: String) {
@@ -200,5 +222,23 @@ class AnimeExtensionsViewModel(
                 busyPackages.update { it - pkgName }
             }
         }
+    }
+}
+
+private fun extensionMatches(
+    query: String?,
+    name: String,
+    pkgName: String,
+    sourceNames: List<String>,
+): Boolean {
+    val subqueries = query.orEmpty()
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+    if (subqueries.isEmpty()) return true
+    return subqueries.any { subquery ->
+        name.contains(subquery, ignoreCase = true) ||
+            pkgName.contains(subquery, ignoreCase = true) ||
+            sourceNames.any { it.contains(subquery, ignoreCase = true) }
     }
 }

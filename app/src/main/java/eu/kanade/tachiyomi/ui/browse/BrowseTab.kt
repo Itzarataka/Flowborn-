@@ -9,9 +9,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.DiscoverScreen
+import eu.kanade.tachiyomi.data.discover.DiscoverMediaType
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import mihon.core.navigation.AniListDetailsRoute
+import mihon.core.navigation.AnimeDetailsRoute
+import mihon.core.navigation.AnimePlayerRoute
 import mihon.core.navigation.BrowseHubRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
@@ -29,6 +32,7 @@ fun BrowseTab() {
         feedListState = feedListState,
         onSearchQueryChange = viewModel::updateSearchQuery,
         onSearchSubmit = viewModel::submitSearch,
+        onSelectMediaType = viewModel::setMediaType,
         onSelectGenre = viewModel::selectGenre,
         onSelectSort = viewModel::selectSort,
         onClearFilters = viewModel::clearFilters,
@@ -41,6 +45,7 @@ fun BrowseTab() {
                     mediaId = media.id,
                     title = media.title,
                     coverUrl = media.coverUrl,
+                    isAnime = media.isAnime,
                 ),
             )
         },
@@ -48,9 +53,29 @@ fun BrowseTab() {
         onOpenExtensions = { navigator.push(BrowseHubRoute(initialTab = 1)) },
         onOpenMigrate = { navigator.push(BrowseHubRoute(initialTab = 2)) },
         onOpenGlobalSearch = { query ->
-            navigator.push(GlobalSearchRoute(searchQuery = query))
+            if (state.mediaType == DiscoverMediaType.ANIME) {
+                viewModel.watchAnimeFromInstalledSources(query)
+            } else {
+                navigator.push(GlobalSearchRoute(searchQuery = query))
+            }
         },
     )
+
+    LaunchedEffect(state.playTarget) {
+        val target = state.playTarget ?: return@LaunchedEffect
+        viewModel.consumePlayTarget()
+        val episodeUrl = target.episodeUrl
+        if (episodeUrl != null) {
+            navigator.push(
+                AnimePlayerRoute(
+                    animeId = target.animeId,
+                    episodeUrl = episodeUrl,
+                ),
+            )
+        } else {
+            navigator.push(AnimeDetailsRoute(target.animeId))
+        }
+    }
 
     LaunchedEffect(Unit) {
         (context as? MainActivity)?.ready = true

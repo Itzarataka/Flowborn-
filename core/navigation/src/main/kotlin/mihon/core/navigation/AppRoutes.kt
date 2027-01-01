@@ -40,6 +40,7 @@ data class AniListDetailsRoute(
     val mediaId: Int,
     val title: String = "",
     val coverUrl: String = "",
+    val isAnime: Boolean = false,
 ) : NavKey
 
 @Serializable

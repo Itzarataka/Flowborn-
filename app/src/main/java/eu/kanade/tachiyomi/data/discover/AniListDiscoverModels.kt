@@ -3,6 +3,12 @@ package eu.kanade.tachiyomi.data.discover
 import androidx.compose.runtime.Immutable
 
 @Immutable
+enum class DiscoverMediaType(val label: String) {
+    MANGA("Manga"),
+    ANIME("Anime"),
+}
+
+@Immutable
 data class AniListMedia(
     val id: Int,
     val title: String,
@@ -15,14 +21,19 @@ data class AniListMedia(
     val formatLabel: String,
     val statusLabel: String,
     val statusKey: String,
+    val mediaType: DiscoverMediaType = DiscoverMediaType.MANGA,
     val chapters: Int? = null,
     val volumes: Int? = null,
+    val episodes: Int? = null,
+    val duration: Int? = null,
     val averageScore: Int? = null,
     val popularity: Int? = null,
     val genres: List<String> = emptyList(),
     val description: String = "",
     val startYear: Int? = null,
 ) {
+    val isAnime: Boolean
+        get() = mediaType == DiscoverMediaType.ANIME
     val searchQuery: String
         get() = englishTitle?.takeIf { it.isNotBlank() } ?: title
 }
@@ -44,8 +55,11 @@ data class AniListMediaDetails(
     val statusLabel: String,
     val statusKey: String,
     val countryCode: String? = null,
+    val mediaType: DiscoverMediaType = DiscoverMediaType.MANGA,
     val chapters: Int? = null,
     val volumes: Int? = null,
+    val episodes: Int? = null,
+    val duration: Int? = null,
     val averageScore: Int? = null,
     val meanScore: Int? = null,
     val popularity: Int? = null,
@@ -60,6 +74,8 @@ data class AniListMediaDetails(
     val relations: List<AniListRelation> = emptyList(),
     val recommendations: List<AniListRecommendation> = emptyList(),
 ) {
+    val isAnime: Boolean
+        get() = mediaType == DiscoverMediaType.ANIME
     val searchQuery: String
         get() = englishTitle?.takeIf { it.isNotBlank() } ?: title
 }
@@ -85,6 +101,7 @@ data class AniListRelation(
     val relationLabel: String,
     val formatLabel: String,
     val isManga: Boolean,
+    val isAnime: Boolean = false,
     val siteUrl: String,
     val averageScore: Int? = null,
 )
@@ -95,6 +112,7 @@ data class AniListRecommendation(
     val title: String,
     val coverUrl: String,
     val formatLabel: String,
+    val isAnime: Boolean = false,
     val averageScore: Int? = null,
     val rating: Int? = null,
 )

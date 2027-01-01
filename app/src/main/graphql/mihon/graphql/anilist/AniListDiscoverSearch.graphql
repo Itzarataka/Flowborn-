@@ -4,6 +4,7 @@ query AniListDiscoverSearch(
   $search: String,
   $genre: String,
   $sort: [MediaSort],
+  $mediaType: MediaType!,
 ) {
   Page(page: $page, perPage: $perPage) {
     pageInfo {
@@ -11,7 +12,7 @@ query AniListDiscoverSearch(
       hasNextPage
     }
     media(
-      type: MANGA,
+      type: $mediaType,
       format_not_in: [NOVEL],
       isAdult: false,
       search: $search,
