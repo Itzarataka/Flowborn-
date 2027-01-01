@@ -43,3 +43,8 @@
 -keep,allowoptimization class eu.kanade.tachiyomi.network.interceptor.SpecificHostRateLimitInterceptorKt { public protected *; }
 -keep,allowoptimization class eu.kanade.tachiyomi.util.ImageDecoder { public protected *; }
 -keep,allowoptimization class eu.kanade.tachiyomi.util.JsoupExtensionsKt { public protected *; }
+
+# Aniyomi-compatible anime extension API
+-keep class eu.kanade.tachiyomi.animesource.** { *; }
+-keep class fi.iki.elonen.NanoHTTPD { *; }
+-keep class fi.iki.elonen.NanoHTTPD$* { *; }

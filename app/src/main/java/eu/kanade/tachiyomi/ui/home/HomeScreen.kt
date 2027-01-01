@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -37,6 +38,7 @@ import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.anime.ui.AnimeTab
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
@@ -56,6 +58,8 @@ import mihon.core.navigation.NavigatorDisplay
 import mihon.core.navigation.predictiveBackPop
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
@@ -118,6 +122,17 @@ sealed interface TopLevelRoute : NavKey {
             return TabOptions(
                 title = stringResource(MR.strings.label_discover),
                 icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
+            )
+        }
+    }
+
+    @Serializable
+    data object Anime : TopLevelRoute {
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            return TabOptions(
+                title = stringResource(MR.strings.label_anime),
+                icon = rememberVectorPainter(MaterialSymbols.RoundedFilled.PlayArrow),
             )
         }
     }
@@ -220,6 +235,10 @@ fun HomeScreen() {
 
                 entry<TopLevelRoute.Browse> {
                     BrowseTab()
+                }
+
+                entry<TopLevelRoute.Anime> {
+                    AnimeTab()
                 }
 
                 entry<TopLevelRoute.More> {
@@ -375,5 +394,6 @@ private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.Updates,
     TopLevelRoute.History,
     TopLevelRoute.Browse,
+    TopLevelRoute.Anime,
     TopLevelRoute.More,
 )

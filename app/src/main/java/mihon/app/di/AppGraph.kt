@@ -15,6 +15,8 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.App
 import eu.kanade.tachiyomi.adblock.AdBlockEngine
+import eu.kanade.tachiyomi.anime.data.AnimeRepository
+import eu.kanade.tachiyomi.anime.extension.AnimeExtensionManager
 import eu.kanade.tachiyomi.adblock.AdBlockPreferences
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
@@ -108,6 +110,8 @@ interface AppGraph : ViewModelGraph {
     val trackerManager: TrackerManager
     val discordAuthManager: DiscordAuthManager
     val extensionManager: ExtensionManager
+    val animeExtensionManager: AnimeExtensionManager
+    val animeRepository: AnimeRepository
     val chapterCache: ChapterCache
     val coverCache: CoverCache
     val downloadCache: DownloadCache

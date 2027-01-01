@@ -86,6 +86,16 @@ class SourcePreferences(
         emptySet(),
     )
 
+    val animeExtensionRepos: Preference<Set<String>> = preferenceStore.getStringSet(
+        "anime_extension_repos",
+        setOf("https://raw.githubusercontent.com/aniyomiorg/aniyomi-extensions/repo/index.min.json"),
+    )
+
+    val trustedAnimeExtensions: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("trusted_anime_extensions"),
+        emptySet(),
+    )
+
     val globalSearchFilterState: Preference<Boolean> = preferenceStore.getBoolean(
         Preference.appStateKey("has_filters_toggle_state"),
         false,

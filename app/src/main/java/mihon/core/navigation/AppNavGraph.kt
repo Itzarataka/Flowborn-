@@ -23,6 +23,9 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.debug.BackupSchemaScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
 import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
+import eu.kanade.tachiyomi.anime.ui.browse.AnimeBrowseScreen
+import eu.kanade.tachiyomi.anime.ui.details.AnimeDetailsScreen
+import eu.kanade.tachiyomi.anime.ui.player.AnimePlayerScreen
 import eu.kanade.tachiyomi.ui.browse.BrowseHubScreen
 import eu.kanade.tachiyomi.ui.browse.discover.AniListDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
@@ -103,6 +106,19 @@ fun EntryProviderScope<NavKey>.appEntries() {
         LocalAssistContentManager.current.Provide(route) {
             BrowseSourceScreen(route.sourceId, route.listingQuery)
         }
+    }
+
+    entry<AnimeDetailsRoute> { route ->
+        AnimeDetailsScreen(route.animeId)
+    }
+    entry<AnimeBrowseRoute> { route ->
+        AnimeBrowseScreen(route.sourceId, route.initialQuery)
+    }
+    entry<AnimePlayerRoute> { route ->
+        AnimePlayerScreen(
+            animeId = route.animeId,
+            episodeUrl = route.episodeUrl,
+        )
     }
     entry<ExtensionDetailsRoute> { route ->
         ExtensionDetailsScreen(route.pkgName)

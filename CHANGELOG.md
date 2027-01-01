@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-7 - 2027-01-01
+
+Added native anime support. Browse and search anime sources from Aniyomi-compatible extension repositories, install and manage anime extensions, keep an anime watchlist, pick episodes, and watch with a built-in player with hoster/quality selection, subtitle and audio track selection, resume, progress tracking, and next-episode playback.
+
 ## v1.3.0-beta-6 - 2026-12-31
 
 Reduced release download size by splitting APKs by CPU architecture and compressing native libraries. The main `Flowborn-release.apk` now targets arm64-v8a devices, with separate armeabi-v7a and universal fallback APKs available for older or unusual devices.

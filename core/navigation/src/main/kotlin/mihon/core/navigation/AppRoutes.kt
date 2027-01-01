@@ -58,6 +58,21 @@ data class BrowseSourceRoute(
 ) : NavKey
 
 @Serializable
+data class AnimeDetailsRoute(val animeId: Long) : NavKey
+
+@Serializable
+data class AnimeBrowseRoute(
+    val sourceId: Long,
+    val initialQuery: String? = null,
+) : NavKey
+
+@Serializable
+data class AnimePlayerRoute(
+    val animeId: Long,
+    val episodeUrl: String,
+) : NavKey
+
+@Serializable
 data class ExtensionDetailsRoute(val pkgName: String) : NavKey
 
 @Serializable
