@@ -25,9 +25,7 @@ Download the newest build from the [Releases page](https://github.com/Itzarataka
 
 Release APKs are optimized release builds, not debug builds:
 
-- `Flowborn-release.apk` — recommended for most modern phones (arm64-v8a).
-- `Flowborn-release-armeabi-v7a.apk` — for 32-bit devices.
-- `Flowborn-release-universal.apk` — fallback containing both CPU architectures.
+- `Flowborn-release.apk` — single universal APK containing both arm64-v8a and armeabi-v7a libraries.
 
 Flowborn is currently in beta: open the newest `v*-beta*` tag on the Releases page to download it. The GitHub `latest` shortcut only resolves to the newest non-prerelease build, so it may not show the newest beta.
 
@@ -65,7 +63,7 @@ export ANDROID_SDK_ROOT=/path/to/android-sdk
 ./gradlew :app:assembleRelease
 ```
 
-Release APKs are written to `app/build/outputs/apk/release/` as `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, and `app-universal-release.apk`.
+The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
 
 Before tagging a release, update `versionCode` and `versionName` in `app/build.gradle.kts` and add the matching section to `CHANGELOG.md`.
 

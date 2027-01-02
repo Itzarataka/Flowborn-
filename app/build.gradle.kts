@@ -32,8 +32,8 @@ android {
     defaultConfig {
         applicationId = "com.aistudio.flowborn.k9xmq"
 
-        versionCode = 22
-        versionName = "1.3.0-beta-9"
+        versionCode = 23
+        versionName = "1.3.0-beta-10"
 
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
         buildConfigField(
@@ -72,15 +72,6 @@ android {
 
             signingConfig = signingConfigs.getByName("release")
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
-        }
-    }
-
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include(*supportedAbis.toTypedArray())
-            isUniversalApk = true
         }
     }
 
@@ -424,16 +415,11 @@ androidComponents {
     }
 }
 
-val copyCaBundle = tasks.register<Copy>("copyCaBundle") {
-    from("$rootDir/submodules/kad/submodules/cabundle/pem/cert.pem")
-    into("$projectDir/src/main/assets")
-}
-
 val updateFilterLists = tasks.register<Exec>("updateFilterLists") {
     workingDir = rootDir
     commandLine("python3", "scripts/update_filter_lists.py")
 }
 
 tasks.named("preBuild") {
-    dependsOn(copyCaBundle, updateFilterLists)
+    dependsOn(updateFilterLists)
 }

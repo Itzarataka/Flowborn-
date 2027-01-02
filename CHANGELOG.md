@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-10 - 2027-01-02
+
+Fixed the startup crash caused by the missing bundled `cert.pem` certificate file. Releases now ship as a single universal APK containing both arm64-v8a and armeabi-v7a libraries, so one download works on every supported device.
+
 ## v1.3.0-beta-9 - 2027-01-02
 
 Rebuilt the anime player with a libmpv engine (ExoPlayer fallback), a custom gesture-driven overlay, custom seek bar, lock mode, auto-hide controls, auto-next episode, auto-skip intro, and subtitle size/delay controls. Subtitles are now auto-detected with English preferred and can be switched or turned off from the player. Progress saving is throttled and no longer recomposes the player, and more playback state is handled off the UI path. Redesigned Discover with a new Anime/Manga switcher, Continue Watching row, modern spotlight carousel, poster cards using smaller cover images, genre/sort pills, full "See all" browsing, and new loading, empty, and error states.
