@@ -82,8 +82,21 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/Flowborn-release.apk
-          unzip -l dist/Flowborn-release.apk | grep -q 'assets/cert.pem' \
-            || { echo "::error::cert.pem is missing from the release APK"; exit 1; }
+          unzip -l dist/Flowborn-release.apk > dist/apk-contents.txt
+          for required in \
+            assets/cert.pem \
+            lib/arm64-v8a/libkad.so \
+            lib/arm64-v8a/libflare.so \
+            lib/arm64-v8a/libflowborn_discord.so \
+            lib/arm64-v8a/libmpv.so \
+            lib/armeabi-v7a/libkad.so \
+            lib/armeabi-v7a/libflare.so \
+            lib/armeabi-v7a/libflowborn_discord.so \
+            lib/armeabi-v7a/libmpv.so; do
+            grep -q " ${required}$" dist/apk-contents.txt \
+              || { echo "::error::${required} is missing from the release APK"; exit 1; }
+          done
+          rm -f dist/apk-contents.txt
           awk 'BEGIN { c = 0 } /^## / { c++ } c == 1 { print } c == 2 { exit }' CHANGELOG.md \
             | sed "s/^## Unreleased$/## What's New/" > dist/release-notes.md
 

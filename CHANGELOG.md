@@ -2,6 +2,10 @@
 
 All notable changes to Flowborn are recorded here.
 
+## v1.3.0-beta-11 - 2027-01-02
+
+Fixed the startup crash caused by missing `libkad.so`, `libflare.so`, and `libflowborn_discord.so` native libraries in the release APK. All required native libraries are now verified to be present for both arm64-v8a and armeabi-v7a before publishing.
+
 ## v1.3.0-beta-10 - 2027-01-02
 
 Fixed the startup crash caused by the missing bundled `cert.pem` certificate file. Releases now ship as a single universal APK containing both arm64-v8a and armeabi-v7a libraries, so one download works on every supported device.
