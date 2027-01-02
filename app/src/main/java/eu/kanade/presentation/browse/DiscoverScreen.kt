@@ -2,12 +2,7 @@ package eu.kanade.presentation.browse
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,8 +42,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -64,23 +56,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import eu.kanade.tachiyomi.data.discover.ANILIST_DISCOVER_GENRES
-import eu.kanade.tachiyomi.data.discover.AniListDiscoverFeed
+import eu.kanade.tachiyomi.anime.data.RecentlyWatched
 import eu.kanade.tachiyomi.data.discover.AniListMedia
 import eu.kanade.tachiyomi.data.discover.AniListSortOption
 import eu.kanade.tachiyomi.data.discover.DiscoverMediaType
@@ -89,9 +76,10 @@ import kotlinx.coroutines.delay
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Movie
 import mihon.icons.materialsymbols.rounded.Public
-import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.SwapCalls
 import mihon.icons.materialsymbols.rounded.TravelExplore
@@ -111,6 +99,8 @@ fun DiscoverScreen(
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onClickMedia: (AniListMedia) -> Unit,
+    onContinueWatchingClick: (RecentlyWatched) -> Unit,
+    onOpenSeeAll: (AniListSortOption) -> Unit,
     onOpenSources: () -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenMigrate: () -> Unit,
@@ -123,11 +113,16 @@ fun DiscoverScreen(
         onClearFilters()
     }
 
-    LaunchedEffect(state.searchQuery, state.selectedGenre, state.sort) {
+    LaunchedEffect(state.searchQuery, state.selectedGenre, state.sort, state.browseAllSort) {
         gridState.scrollToItem(0)
     }
 
-    val shouldLoadMore by remember(state.searchResults.size, state.hasNextPage, state.isLoadingMore, state.isSearching) {
+    val shouldLoadMore by remember(
+        state.searchResults.size,
+        state.hasNextPage,
+        state.isLoadingMore,
+        state.isSearching,
+    ) {
         derivedStateOf {
             if (!state.hasNextPage || state.isLoadingMore || state.isSearching) return@derivedStateOf false
             val layoutInfo = gridState.layoutInfo
@@ -188,8 +183,7 @@ fun DiscoverScreen(
 
                 if (state.isFilterActive) {
                     DiscoverFilterBar(
-                        selectedGenre = state.selectedGenre,
-                        sort = state.sort,
+                        state = state,
                         onSelectGenre = onSelectGenre,
                         onSelectSort = onSelectSort,
                         onClearFilters = onClearFilters,
@@ -213,6 +207,8 @@ fun DiscoverScreen(
                         onOpenSources = onOpenSources,
                         onOpenExtensions = onOpenExtensions,
                         onOpenMigrate = onOpenMigrate,
+                        onContinueWatchingClick = onContinueWatchingClick,
+                        onOpenSeeAll = onOpenSeeAll,
                     )
                 }
             }
@@ -234,7 +230,7 @@ private fun DiscoverHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = 10.dp),
+            .padding(top = 10.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -242,28 +238,35 @@ private fun DiscoverHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Discover",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "AniList",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        text = "Discover",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Text(
+                            text = "AniList",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
                 }
+                Text(
+                    text = "Find your next favorite",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Surface(
@@ -282,28 +285,75 @@ private fun DiscoverHeader(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Segmented Anime / Manga switcher.
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            DiscoverMediaType.entries.forEach { type ->
-                FilterChip(
-                    selected = mediaType == type,
-                    onClick = { onSelectMediaType(type) },
-                    label = { Text(type.label) },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                DiscoverMediaType.entries.forEach { type ->
+                    val selected = mediaType == type
+                    val background by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.Transparent
+                        },
+                        label = "media_type_bg",
+                    )
+                    val foreground by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        label = "media_type_fg",
+                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(background)
+                            .clickable { onSelectMediaType(type) },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = if (type == DiscoverMediaType.ANIME) {
+                                MaterialSymbols.Rounded.Movie
+                            } else {
+                                MaterialSymbols.Rounded.CollectionsBookmark
+                            },
+                            contentDescription = null,
+                            tint = foreground,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = type.label,
+                            color = foreground,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
         }
 
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
-            shape = RoundedCornerShape(24.dp),
+                .height(46.dp),
+            shape = RoundedCornerShape(23.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(
@@ -368,7 +418,7 @@ private fun DiscoverHeader(
 }
 
 @Composable
-private fun QuickToolsRow(
+internal fun QuickToolsRow(
     extensionUpdatesCount: Int,
     onOpenSources: () -> Unit,
     onOpenExtensions: () -> Unit,
@@ -412,7 +462,7 @@ private fun QuickToolChip(
 ) {
     Surface(
         modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         onClick = onClick,
     ) {
@@ -476,8 +526,10 @@ private fun DiscoverFeedContent(
     onOpenSources: () -> Unit,
     onOpenExtensions: () -> Unit,
     onOpenMigrate: () -> Unit,
+    onContinueWatchingClick: (RecentlyWatched) -> Unit,
+    onOpenSeeAll: (AniListSortOption) -> Unit,
 ) {
-    val bottomContentPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
+    val bottomContentPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 20.dp
     when {
         state.isLoadingFeed && state.feed == null -> {
             DiscoverLoadingSkeleton(
@@ -505,13 +557,19 @@ private fun DiscoverFeedContent(
         }
         state.feed != null -> {
             val feed = state.feed
+            val spotlight = remember(feed) { feed.trending.take(6) }
+            val moreTrending = remember(feed, spotlight) { feed.trending.drop(spotlight.size) }
+            val distinctNewThisYear = remember(feed) {
+                feed.newThisYear.isNotEmpty() &&
+                    feed.newThisYear.map { it.id } != feed.seasonal.map { it.id }
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 4.dp, bottom = bottomContentPadding),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                item(key = "quick_tools") {
+                item(key = "quick_tools", contentType = "tools") {
                     QuickToolsRow(
                         extensionUpdatesCount = state.extensionUpdatesCount,
                         onOpenSources = onOpenSources,
@@ -520,9 +578,8 @@ private fun DiscoverFeedContent(
                     )
                 }
 
-                val spotlight = feed.trending.take(6)
                 if (spotlight.isNotEmpty()) {
-                    item(key = "spotlight") {
+                    item(key = "spotlight", contentType = "spotlight") {
                         SpotlightCarousel(
                             items = spotlight,
                             onClickMedia = onClickMedia,
@@ -530,55 +587,79 @@ private fun DiscoverFeedContent(
                     }
                 }
 
-                item(key = "genres") {
+                if (state.mediaType == DiscoverMediaType.ANIME && state.continueWatching.isNotEmpty()) {
+                    item(key = "continue_watching", contentType = "continue_row") {
+                        ContinueWatchingSection(
+                            items = state.continueWatching,
+                            onClick = onContinueWatchingClick,
+                        )
+                    }
+                }
+
+                item(key = "genres", contentType = "genres") {
                     GenreChipRow(
                         selectedGenre = state.selectedGenre,
                         onSelectGenre = onSelectGenre,
                     )
                 }
 
-                val moreTrending = feed.trending.drop(spotlight.size)
                 if (moreTrending.isNotEmpty()) {
-                    item(key = "trending") {
+                    item(key = "trending", contentType = "carousel") {
                         MediaCarouselSection(
                             title = "Trending Now",
-                            subtitle = "More trending picks from AniList",
+                            subtitle = "What everyone is watching",
                             items = moreTrending,
                             showRank = true,
                             rankOffset = spotlight.size,
+                            onSeeAll = { onOpenSeeAll(AniListSortOption.TRENDING) },
                             onClickMedia = onClickMedia,
                         )
                     }
                 }
 
                 if (feed.seasonal.isNotEmpty()) {
-                    item(key = "seasonal") {
+                    item(key = "seasonal", contentType = "carousel") {
                         MediaCarouselSection(
                             title = feed.seasonalTitle,
                             subtitle = "Fresh releases gaining traction",
                             items = feed.seasonal,
+                            onSeeAll = { onOpenSeeAll(AniListSortOption.NEWEST) },
+                            onClickMedia = onClickMedia,
+                        )
+                    }
+                }
+
+                if (distinctNewThisYear) {
+                    item(key = "new_this_year", contentType = "carousel") {
+                        MediaCarouselSection(
+                            title = "New This Year",
+                            subtitle = "Popular releases from this year",
+                            items = feed.newThisYear,
+                            onSeeAll = { onOpenSeeAll(AniListSortOption.NEWEST) },
                             onClickMedia = onClickMedia,
                         )
                     }
                 }
 
                 if (feed.popular.isNotEmpty()) {
-                    item(key = "popular") {
+                    item(key = "popular", contentType = "carousel") {
                         MediaCarouselSection(
                             title = "All-Time Popular",
                             subtitle = "Fan favorites across AniList",
                             items = feed.popular,
+                            onSeeAll = { onOpenSeeAll(AniListSortOption.POPULAR) },
                             onClickMedia = onClickMedia,
                         )
                     }
                 }
 
                 if (feed.topRated.isNotEmpty()) {
-                    item(key = "top_rated") {
+                    item(key = "top_rated", contentType = "carousel") {
                         MediaCarouselSection(
                             title = "Top Rated",
                             subtitle = "Highest average community scores",
                             items = feed.topRated,
+                            onSeeAll = { onOpenSeeAll(AniListSortOption.TOP_RATED) },
                             onClickMedia = onClickMedia,
                         )
                     }
@@ -598,7 +679,7 @@ private fun SpotlightCarousel(
     LaunchedEffect(pagerState, items.size) {
         if (items.size <= 1) return@LaunchedEffect
         while (true) {
-            delay(6_000)
+            delay(7_000)
             if (!pagerState.isScrollInProgress) {
                 val next = (pagerState.currentPage + 1) % items.size
                 pagerState.animateScrollToPage(next)
@@ -667,15 +748,14 @@ private fun SpotlightCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(216.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .height(226.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(onClick = onClick),
     ) {
-        AsyncImage(
-            model = media.bannerUrl ?: media.coverUrl,
+        DiscoverImage(
+            url = media.bannerUrl ?: media.coverUrl,
             contentDescription = media.title,
-            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -685,21 +765,20 @@ private fun SpotlightCard(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.15f),
-                            Color.Black.copy(alpha = 0.45f),
-                            Color.Black.copy(alpha = 0.88f),
+                            Color.Black.copy(alpha = 0.12f),
+                            Color.Black.copy(alpha = 0.42f),
+                            Color.Black.copy(alpha = 0.9f),
                         ),
                     ),
                 ),
         )
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.72f),
+                            Color.Black.copy(alpha = 0.66f),
                             Color.Transparent,
                         ),
                     ),
@@ -708,32 +787,32 @@ private fun SpotlightCard(
 
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(13.dp),
         ) {
-            AsyncImage(
-                model = media.coverUrl,
+            DiscoverImage(
+                url = media.coverSmallUrl ?: media.coverUrl,
                 contentDescription = media.title,
-                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .width(96.dp)
+                    .width(94.dp)
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color.Black.copy(alpha = 0.25f)),
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(7.dp),
                         color = MaterialTheme.colorScheme.primary,
                     ) {
                         Text(
@@ -747,7 +826,7 @@ private fun SpotlightCard(
                     }
                     if (media.averageScore != null) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = Color.Black.copy(alpha = 0.55f),
                         ) {
                             Text(
@@ -768,6 +847,7 @@ private fun SpotlightCard(
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    lineHeight = 20.sp,
                 )
 
                 val metaText = buildList {
@@ -783,6 +863,17 @@ private fun SpotlightCard(
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (media.description.isNotBlank()) {
+                    Text(
+                        text = media.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 15.sp,
                     )
                 }
 
@@ -815,53 +906,42 @@ private fun SpotlightCard(
 }
 
 @Composable
-private fun GenreChipRow(
-    selectedGenre: String?,
-    onSelectGenre: (String?) -> Unit,
-) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item(key = "genre_all") {
-            FilterChip(
-                selected = selectedGenre == null,
-                onClick = { onSelectGenre(null) },
-                label = { Text("All") },
-                shape = RoundedCornerShape(20.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        }
-        items(items = ANILIST_DISCOVER_GENRES, key = { "genre_$it" }) { genre ->
-            FilterChip(
-                selected = selectedGenre == genre,
-                onClick = { onSelectGenre(genre) },
-                label = { Text(genre) },
-                shape = RoundedCornerShape(20.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
 private fun DiscoverFilterBar(
-    selectedGenre: String?,
-    sort: AniListSortOption,
+    state: DiscoverViewModel.State,
     onSelectGenre: (String?) -> Unit,
     onSelectSort: (AniListSortOption) -> Unit,
     onClearFilters: () -> Unit,
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 6.dp),
     ) {
+        if (state.browseAllSort != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = state.browseAllSort.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Browse all ${state.mediaType.label.lowercase()} on AniList",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onClearFilters) {
+                    Text("Back to feed")
+                }
+            }
+        }
         GenreChipRow(
-            selectedGenre = selectedGenre,
+            selectedGenre = state.selectedGenre,
             onSelectGenre = onSelectGenre,
         )
         LazyRow(
@@ -869,170 +949,24 @@ private fun DiscoverFilterBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items(items = AniListSortOption.entries, key = { it.name }) { option ->
-                FilterChip(
-                    selected = sort == option,
+            items(
+                items = AniListSortOption.entries,
+                key = { it.name },
+                contentType = { "sort" },
+            ) { option ->
+                GenrePill(
+                    label = option.label,
+                    selected = state.sort == option,
                     onClick = { onSelectSort(option) },
-                    label = { Text(option.label) },
-                    shape = RoundedCornerShape(12.dp),
                 )
             }
-            item(key = "clear_filters") {
-                TextButton(onClick = onClearFilters) {
-                    Text("Reset")
+            if (state.browseAllSort == null) {
+                item(key = "reset_filters", contentType = "sort") {
+                    TextButton(onClick = onClearFilters) {
+                        Text("Reset")
+                    }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun MediaCarouselSection(
-    title: String,
-    subtitle: String,
-    items: List<AniListMedia>,
-    showRank: Boolean = false,
-    rankOffset: Int = 0,
-    onClickMedia: (AniListMedia) -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            itemsIndexed(
-                items = items,
-                key = { _, media -> "${title}_${media.id}" },
-            ) { index, media ->
-                DiscoverPosterCard(
-                    media = media,
-                    rank = if (showRank) index + 1 + rankOffset else null,
-                    modifier = Modifier.width(132.dp),
-                    onClick = { onClickMedia(media) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiscoverPosterCard(
-    media: AniListMedia,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    rank: Int? = null,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            AsyncImage(
-                model = media.coverUrl,
-                contentDescription = media.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent),
-                        ),
-                    ),
-            )
-
-            if (rank != null) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp),
-                    shape = RoundedCornerShape(7.dp),
-                    color = if (rank <= 3) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        Color.Black.copy(alpha = 0.65f)
-                    },
-                ) {
-                    Text(
-                        text = "#$rank",
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (rank <= 3) MaterialTheme.colorScheme.onPrimary else Color.White,
-                    )
-                }
-            }
-
-            if (media.averageScore != null) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp),
-                    shape = RoundedCornerShape(7.dp),
-                    color = Color.Black.copy(alpha = 0.68f),
-                ) {
-                    Text(
-                        text = "★ ${media.averageScore}",
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFFFD54F),
-                    )
-                }
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = media.title,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 16.sp,
-            )
-            val meta = buildList {
-                add(media.formatLabel)
-                if (media.startYear != null) add(media.startYear.toString())
-            }.joinToString(" • ")
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -1046,14 +980,28 @@ private fun SearchResultsContent(
     onClearFilters: () -> Unit,
     onOpenGlobalSearch: () -> Unit,
 ) {
-    val bottomContentPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
+    val bottomContentPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 20.dp
     when {
         state.isSearching && state.searchResults.isEmpty() -> {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator()
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator()
+                    Text(
+                        text = if (state.browseAllSort != null) {
+                            "Loading ${state.browseAllSort.label.lowercase()}…"
+                        } else {
+                            "Searching AniList…"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         state.searchError != null && state.searchResults.isEmpty() -> {
@@ -1064,43 +1012,17 @@ private fun SearchResultsContent(
             )
         }
         state.searchResults.isEmpty() -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = "No matches on AniList",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Try a different title, clear the genre filter, or search your installed sources directly.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (state.searchQuery.isNotBlank()) {
-                        Button(onClick = onOpenGlobalSearch) {
-                            Text("Search Sources")
-                        }
-                    }
-                    TextButton(onClick = onClearFilters) {
-                        Text("Clear")
-                    }
-                }
-            }
+            EmptySearchState(
+                searchQuery = state.searchQuery,
+                onClearFilters = onClearFilters,
+                onOpenGlobalSearch = onOpenGlobalSearch,
+            )
         }
         else -> {
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(minSize = 108.dp),
+                    columns = GridCells.Adaptive(minSize = 106.dp),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -1114,6 +1036,7 @@ private fun SearchResultsContent(
                     items(
                         items = state.searchResults,
                         key = { it.id },
+                        contentType = { "poster" },
                     ) { media ->
                         DiscoverPosterCard(
                             media = media,
@@ -1122,7 +1045,10 @@ private fun SearchResultsContent(
                     }
 
                     if (state.isLoadingMore) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = "loader",
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1148,135 +1074,55 @@ private fun SearchResultsContent(
 }
 
 @Composable
-private fun DiscoverLoadingSkeleton(
-    extensionUpdatesCount: Int,
-    onOpenSources: () -> Unit,
-    onOpenExtensions: () -> Unit,
-    onOpenMigrate: () -> Unit,
-) {
-    val transition = rememberInfiniteTransition(label = "skeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "skeleton_alpha",
-    )
-    val shimmerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            top = 4.dp,
-            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-        userScrollEnabled = false,
-    ) {
-        item {
-            QuickToolsRow(
-                extensionUpdatesCount = extensionUpdatesCount,
-                onOpenSources = onOpenSources,
-                onOpenExtensions = onOpenExtensions,
-                onOpenMigrate = onOpenMigrate,
-            )
-        }
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .height(216.dp)
-                    .alpha(alpha)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(shimmerColor),
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                repeat(4) {
-                    Box(
-                        modifier = Modifier
-                            .width(78.dp)
-                            .height(34.dp)
-                            .alpha(alpha)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(shimmerColor),
-                    )
-                }
-            }
-        }
-        repeat(2) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .width(150.dp)
-                            .height(22.dp)
-                            .alpha(alpha)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(shimmerColor),
-                    )
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        repeat(3) {
-                            Box(
-                                modifier = Modifier
-                                    .width(126.dp)
-                                    .aspectRatio(2f / 3f)
-                                    .alpha(alpha)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(shimmerColor),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiscoverErrorState(
-    message: String,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun EmptySearchState(
+    searchQuery: String,
+    onClearFilters: () -> Unit,
+    onOpenGlobalSearch: () -> Unit,
 ) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = MaterialSymbols.Rounded.Refresh,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(40.dp),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(30.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Couldn't load AniList",
+            text = "No matches on AniList",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = message,
+            text = "Try a different title, clear the filters, or search your installed sources directly.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onRetry) {
-            Text("Retry")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (searchQuery.isNotBlank()) {
+                Button(onClick = onOpenGlobalSearch) {
+                    Text("Search Sources")
+                }
+            }
+            TextButton(onClick = onClearFilters) {
+                Text("Clear filters")
+            }
         }
     }
 }

@@ -16,6 +16,7 @@ data class AniListMedia(
     val romajiTitle: String? = null,
     val nativeTitle: String? = null,
     val coverUrl: String,
+    val coverSmallUrl: String? = null,
     val bannerUrl: String? = null,
     val accentColorHex: String? = null,
     val formatLabel: String,
@@ -124,6 +125,7 @@ data class AniListDiscoverFeed(
     val seasonalTitle: String,
     val popular: List<AniListMedia>,
     val topRated: List<AniListMedia>,
+    val newThisYear: List<AniListMedia> = emptyList(),
 )
 
 @Immutable

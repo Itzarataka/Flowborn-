@@ -59,6 +59,15 @@ fun BrowseTab() {
                 navigator.push(GlobalSearchRoute(searchQuery = query))
             }
         },
+        onContinueWatchingClick = { recent ->
+            navigator.push(
+                AnimePlayerRoute(
+                    animeId = recent.anime.id,
+                    episodeUrl = recent.episode.url,
+                ),
+            )
+        },
+        onOpenSeeAll = viewModel::openSeeAll,
     )
 
     LaunchedEffect(state.playTarget) {

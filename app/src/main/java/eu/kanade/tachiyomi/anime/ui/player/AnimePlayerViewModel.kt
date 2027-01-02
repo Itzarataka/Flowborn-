@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.anime.ui.player
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.metro.AppCoroutineScope
 
+@Immutable
 data class AnimePlayerState(
     val anime: AnimeEntry? = null,
     val episode: AnimeEpisode? = null,
@@ -44,10 +46,19 @@ data class AnimePlayerState(
     val selectedHoster: Hoster? get() = hosters.getOrNull(selectedHosterIndex)
     val selectedVideo: Video? get() = videos.getOrNull(selectedVideoIndex)
 
+    val currentEpisodeIndex: Int
+        get() = episodes.indexOfFirst { it.url == episode?.url }
+
     fun nextEpisodeUrl(): String? {
-        val index = episodes.indexOfFirst { it.url == episode?.url }
+        val index = currentEpisodeIndex
         if (index < 0 || index + 1 >= episodes.size) return null
         return episodes[index + 1].url
+    }
+
+    fun previousEpisodeUrl(): String? {
+        val index = currentEpisodeIndex
+        if (index <= 0) return null
+        return episodes[index - 1].url
     }
 }
 
@@ -216,6 +227,7 @@ class AnimePlayerViewModel(
         if (!completed && kotlin.math.abs(position - lastSavedPosition) < 1_000L) return
         lastSavedPosition = position
         // Use the app scope so the final save on player disposal survives ViewModel clearing.
+        // Deliberately do not update StateFlow here: progress ticks must not recompose the player.
         appScope.launch {
             repository.updateEpisodeProgress(
                 animeId = animeId,
@@ -224,17 +236,6 @@ class AnimePlayerViewModel(
                 durationMs = duration,
                 seen = completed,
             )
-            _state.update {
-                it.copy(
-                    resumePositionMs = if (completed) duration else position,
-                    durationMs = duration,
-                    episode = it.episode?.copy(
-                        lastPositionMs = if (completed) duration else position,
-                        durationMs = duration,
-                        seen = completed,
-                    ),
-                )
-            }
         }
     }
 

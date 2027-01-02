@@ -90,3 +90,8 @@
 
 # Discord Rich Presence JNI bridge
 -keep class eu.kanade.tachiyomi.data.discord.DiscordPresenceManager { *; }
+
+# libmpv JNI bridge and callbacks
+-keep class dev.jdtech.mpv.** { *; }
+-keepclassmembers class * implements dev.jdtech.mpv.MPVLib$EventObserver { *; }
+-keepclassmembers class * implements dev.jdtech.mpv.MPVLib$LogObserver { *; }

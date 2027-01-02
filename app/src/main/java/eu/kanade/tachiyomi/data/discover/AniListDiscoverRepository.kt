@@ -133,6 +133,7 @@ class AniListDiscoverRepository(
                 seasonalTitle = if (useSeasonal) "Popular $seasonName" else "New in $year",
                 popular = popular,
                 topRated = topRated,
+                newThisYear = recentYear,
             )
         } ?: throw IllegalStateException("Could not load AniList discover feed")
 
@@ -242,6 +243,7 @@ class AniListDiscoverRepository(
             nativeTitle = title?.native,
             coverUrl = coverImage?.extraLarge?.takeIf { it.isNotBlank() }
                 ?: coverImage?.large.orEmpty(),
+            coverSmallUrl = coverImage?.large?.takeIf { it.isNotBlank() },
             bannerUrl = bannerImage?.takeIf { it.isNotBlank() },
             accentColorHex = coverImage?.color?.takeIf { it.isNotBlank() },
             mediaType = mediaType,

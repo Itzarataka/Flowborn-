@@ -32,8 +32,8 @@ android {
     defaultConfig {
         applicationId = "com.aistudio.flowborn.k9xmq"
 
-        versionCode = 21
-        versionName = "1.3.0-beta-8"
+        versionCode = 22
+        versionName = "1.3.0-beta-9"
 
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
         buildConfigField(
@@ -287,12 +287,13 @@ dependencies {
     implementation(libs.apollo)
     implementation(libs.apollo.adapters)
 
-    // Anime video playback (Media3 / ExoPlayer)
+    // Anime video playback (Media3 / ExoPlayer + libmpv)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.ui)
+    implementation(libs.mpv.libmpv)
 
     // Tests
     testImplementation(libs.bundles.test)

@@ -11,6 +11,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.anime.data.AnimeRepository
 import eu.kanade.tachiyomi.anime.data.AnimeWatchTarget
+import eu.kanade.tachiyomi.anime.data.RecentlyWatched
 import eu.kanade.tachiyomi.data.discover.AniListDiscoverFeed
 import eu.kanade.tachiyomi.data.discover.AniListDiscoverRepository
 import eu.kanade.tachiyomi.data.discover.AniListMedia
@@ -50,6 +51,11 @@ class DiscoverViewModel(
                 .collectLatest { count ->
                     _state.update { it.copy(extensionUpdatesCount = count) }
                 }
+        }
+        viewModelScope.launch {
+            animeRepository.recentlyWatched.collectLatest { list ->
+                _state.update { it.copy(continueWatching = list.take(12)) }
+            }
         }
     }
 
@@ -121,6 +127,7 @@ class DiscoverViewModel(
                 isLoadingMore = false,
                 currentPage = 1,
                 hasNextPage = false,
+                browseAllSort = null,
                 isFindingPlayback = false,
                 sourceSearchError = null,
             )
@@ -130,6 +137,30 @@ class DiscoverViewModel(
         } else {
             loadFeed(forceRefresh = false)
         }
+    }
+
+    fun openSeeAll(sort: AniListSortOption) {
+        debounceJob?.cancel()
+        searchJob?.cancel()
+        playbackJob?.cancel()
+        _state.update {
+            it.copy(
+                browseAllSort = sort,
+                sort = sort,
+                searchQuery = "",
+                selectedGenre = null,
+                searchResults = emptyList(),
+                searchError = null,
+                isSearching = false,
+                isLoadingMore = false,
+                isRefreshing = false,
+                currentPage = 1,
+                hasNextPage = false,
+                isFindingPlayback = false,
+                sourceSearchError = null,
+            )
+        }
+        executeSearch(page = 1, append = false)
     }
 
     fun refresh() {
@@ -154,7 +185,13 @@ class DiscoverViewModel(
         val previous = _state.value.searchQuery
         if (previous == query) return
 
-        _state.update { it.copy(searchQuery = query, sourceSearchError = null) }
+        _state.update {
+            it.copy(
+                searchQuery = query,
+                sourceSearchError = null,
+                browseAllSort = null,
+            )
+        }
         debounceJob?.cancel()
 
         val stateNow = _state.value
@@ -191,7 +228,7 @@ class DiscoverViewModel(
         val normalized = genre?.takeIf { it != _state.value.selectedGenre }
         debounceJob?.cancel()
         _state.update {
-            it.copy(selectedGenre = normalized)
+            it.copy(selectedGenre = normalized, browseAllSort = null)
         }
 
         if (_state.value.isFilterActive) {
@@ -222,7 +259,12 @@ class DiscoverViewModel(
 
     fun selectSort(sort: AniListSortOption) {
         if (_state.value.sort == sort) return
-        _state.update { it.copy(sort = sort) }
+        _state.update {
+            it.copy(
+                sort = sort,
+                browseAllSort = if (it.browseAllSort != null) sort else it.browseAllSort,
+            )
+        }
         if (_state.value.isFilterActive) {
             executeSearch(page = 1, append = false)
         }
@@ -236,6 +278,7 @@ class DiscoverViewModel(
                 searchQuery = "",
                 selectedGenre = null,
                 sort = AniListSortOption.TRENDING,
+                browseAllSort = null,
                 searchResults = emptyList(),
                 searchError = null,
                 isSearching = false,
@@ -371,8 +414,10 @@ class DiscoverViewModel(
         val isFindingPlayback: Boolean = false,
         val sourceSearchError: String? = null,
         val playTarget: AnimeWatchTarget? = null,
+        val browseAllSort: AniListSortOption? = null,
+        val continueWatching: List<RecentlyWatched> = emptyList(),
     ) {
         val isFilterActive: Boolean
-            get() = searchQuery.isNotBlank() || selectedGenre != null
+            get() = searchQuery.isNotBlank() || selectedGenre != null || browseAllSort != null
     }
 }
